@@ -9,7 +9,7 @@ OUTPUT_SIZE = (1000, 1000)
 
 
 def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
-                 animation_values: dict | None = None, brow_regions=None) -> QImage:
+                 animation_values: dict | None = None, brow_regions=None, components=None) -> QImage:
     """Render simple facial animation with Qt; the source background stays untouched."""
     frame = image.convertToFormat(QImage.Format.Format_RGB32).copy()
     painter = QPainter(frame)
@@ -61,6 +61,27 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(35,25,30))
         painter.drawEllipse(QRectF(x,y+h*(1-openness)/2,w,h*openness))
+    # Draw editable vector parts into the actual rendered frame, including per-part keyframes.
+    if components:
+        from .components import GraphicComponent, ComponentItem
+        for raw in components:
+            component = GraphicComponent.from_dict(raw) if isinstance(raw, dict) else raw
+            props = values.get(component.id, {}) if isinstance(values, dict) else {}
+            x = float(props.get("x", component.x))
+            y = float(props.get("y", component.y))
+            width = max(2.0, float(props.get("width", component.width)))
+            height = max(2.0, float(props.get("height", component.height)))
+            rotation = float(props.get("rotation", component.rotation))
+            if "color" in props:
+                component.color = str(props["color"])
+            component.width, component.height = width, height
+            item = ComponentItem(component)
+            painter.save()
+            painter.translate(x + width / 2, y + height / 2)
+            painter.rotate(rotation)
+            painter.translate(-width / 2, -height / 2)
+            item.paint(painter, None)
+            painter.restore()
     painter.end()
     return frame
 
@@ -78,7 +99,7 @@ def fit_square(frame: QImage, size: int = 1000) -> QImage:
 
 
 def export_wmv(image: QImage, eyes, mouth, output_path: str, duration: float=4.0,
-               fps: int=24, ffmpeg: str="ffmpeg", timeline=None, brow_regions=None) -> None:
+               fps: int=24, ffmpeg: str="ffmpeg", timeline=None, brow_regions=None, components=None) -> None:
     if duration <= 0 or fps < 1:
         raise ValueError("مدت ویدئو و نرخ فریم باید مثبت باشند.")
     width,height=OUTPUT_SIZE
@@ -91,7 +112,7 @@ def export_wmv(image: QImage, eyes, mouth, output_path: str, duration: float=4.0
         count=max(1,int(round(duration*fps)))
         for index in range(count):
             values=timeline.evaluate(index).get("face",{}) if timeline is not None else None
-            frame=fit_square(render_frame(image,eyes,mouth,index/count,values,brow_regions))
+            frame=fit_square(render_frame(image,eyes,mouth,index/count,values,brow_regions,components))
             process.stdin.write(frame.bits().tobytes())
         process.stdin.close()
         assert process.stderr is not None
