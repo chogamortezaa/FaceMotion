@@ -7,13 +7,14 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QAction, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QMainWindow, QMessageBox,
-    QSpinBox, QToolBar, QDockWidget, QWidget, QFormLayout, QPushButton, QDoubleSpinBox, QSlider, QLabel,
+    QSpinBox, QToolBar, QDockWidget, QWidget, QFormLayout, QPushButton, QDoubleSpinBox, QSlider, QLabel, QColorDialog,
 )
 
 from .canvas import FaceCanvas
 from .animation import AnimationTimeline
 from .project import load_project, save_project as write_project
 from .render import export_wmv, render_frame
+from .components import GraphicComponent, PRESETS
 
 
 class MainWindow(QMainWindow):
@@ -62,6 +63,29 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self.region_mode)
 
         toolbar.addSeparator()
+        self.component_kind = QComboBox()
+        self.component_kind.addItem("چشم کارتونی", "eye")
+        self.component_kind.addItem("ابروی کارتونی", "brow")
+        self.component_kind.addItem("دهان کارتونی", "mouth")
+        self.component_kind.currentIndexChanged.connect(self._refresh_presets)
+        toolbar.addWidget(self.component_kind)
+        self.component_preset = QComboBox()
+        toolbar.addWidget(self.component_preset)
+        self._refresh_presets()
+        add_component = QPushButton("افزودن جزء")
+        add_component.clicked.connect(self.add_graphic_component)
+        toolbar.addWidget(add_component)
+        toolbar.addWidget(self._label("چرخش"))
+        self.component_rotation = QDoubleSpinBox()
+        self.component_rotation.setRange(-180, 180)
+        self.component_rotation.setSuffix("°")
+        self.component_rotation.valueChanged.connect(self.rotate_selected_component)
+        toolbar.addWidget(self.component_rotation)
+        recolor = QPushButton("رنگ جزء")
+        recolor.clicked.connect(self.recolor_selected_component)
+        toolbar.addWidget(recolor)
+
+        toolbar.addSeparator()
         toolbar.addWidget(self._label("مدت (ثانیه)"))
         self.duration = QSpinBox()
         self.duration.setRange(1, 30)
@@ -76,6 +100,42 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             "تصویر را باز کنید؛ سپس با ماوس محدوده چشم و دهان را مشخص کنید."
         )
+
+    def _refresh_presets(self):
+        if not hasattr(self, "component_preset"):
+            return
+        labels = {"classic":"کلاسیک","round":"گرد","anime":"انیمه","soft":"ملایم",
+                  "thick":"پهن","angry":"عصبانی","sad":"غمگین","smile":"لبخند",
+                  "open":"باز","laugh":"خنده"}
+        self.component_preset.clear()
+        for preset in PRESETS[self.component_kind.currentData()]:
+            self.component_preset.addItem(labels[preset], preset)
+
+    def add_graphic_component(self):
+        if self.image is None:
+            QMessageBox.information(self, "FaceMotion", "ابتدا تصویر پس‌زمینه را باز کنید.")
+            return
+        kind, preset = self.component_kind.currentData(), self.component_preset.currentData()
+        w, h = {"eye":(150,90),"brow":(150,38),"mouth":(120,75)}[kind]
+        x, y = max(0,(self.image.width()-w)/2), max(0,(self.image.height()-h)/2)
+        self.canvas.add_component(GraphicComponent(kind,preset,x,y,w,h))
+        self.statusBar().showMessage("جزء اضافه شد؛ با ماوس آن را جابه‌جا کنید.")
+
+    def rotate_selected_component(self, angle):
+        item = self.canvas.selected_component()
+        if item is not None:
+            item.setRotation(angle)
+            item.component.rotation = angle
+
+    def recolor_selected_component(self):
+        item = self.canvas.selected_component()
+        if item is None:
+            QMessageBox.information(self, "FaceMotion", "ابتدا یک جزء گرافیکی را انتخاب کنید.")
+            return
+        color = QColorDialog.getColor(parent=self, title="انتخاب رنگ جزء")
+        if color.isValid():
+            item.component.color = color.name()
+            item.update()
 
     def _build_timeline_panel(self):
         dock = QDockWidget("انیمیشن و فریم کلیدی", self)
@@ -216,7 +276,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(".fmp"):
             path += ".fmp"
         try:
-            write_project(path, self.image_path, self.eye_regions, self.mouth_region, self.timeline.to_dict(), self.brow_regions)
+            write_project(path, self.image_path, self.eye_regions, self.mouth_region, self.timeline.to_dict(), self.brow_regions, self.canvas.get_components())
             self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
@@ -238,6 +298,7 @@ class MainWindow(QMainWindow):
             self.mouth_region = project["mouth_region"]
             self.timeline = AnimationTimeline.from_dict(project.get("timeline", {}))
             self.brow_regions = project.get("brow_regions", [])
+            self.canvas.set_components([GraphicComponent.from_dict(item) for item in project.get("components", [])])
             self._sync_canvas_regions()
             self.statusBar().showMessage(f"پروژه باز شد: {path}")
         except (OSError, ValueError, TypeError) as exc:
