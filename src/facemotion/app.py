@@ -182,7 +182,7 @@ class MainWindow(QMainWindow):
         self.timeline_property.addItem("چرخش جزء انتخاب‌شده", "component_rotation")
         form.addRow("ویژگی", self.timeline_property)
         self.timeline_value = QDoubleSpinBox()
-        self.timeline_value.setRange(-1.0, 1.0)
+        self.timeline_value.setRange(-2000.0, 2000.0)
         self.timeline_value.setSingleStep(0.1)
         self.timeline_value.setDecimals(2)
         form.addRow("مقدار", self.timeline_value)
@@ -298,8 +298,7 @@ class MainWindow(QMainWindow):
         self.mouth_region = None
         self.brow_regions.clear()
         self.canvas.set_regions([])
-        self.canvas.set_image(self._pixmap(self.image))
-        self.statusBar().showMessage("همه محدوده‌ها پاک شدند.")
+        self.statusBar().showMessage("همه محدوده‌های دستی پاک شدند؛ اجزای کارتونی حفظ شدند.")
 
     def save_project(self):
         if self.image is None or self.image_path is None:
