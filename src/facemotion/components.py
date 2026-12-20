@@ -89,15 +89,16 @@ class ComponentItem(QGraphicsItem):
                 p.moveTo(w*.04, h*.5); p.quadTo(w*.5, -h*.08, w*.96, h*.5)
                 p.quadTo(w*.5, h*1.08, w*.04, h*.5)
                 painter.drawPath(p)
-            iris = QColor("#62a6c8") if c.preset == "anime" else QColor("#79563c")
-            painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(iris)
-            r = h*(.23 if c.preset == "anime" else .19)
-            iris_x = max(-1.0, min(1.0, float(anim.get("iris_x", 0.0))))
-            iris_y = max(-1.0, min(1.0, float(anim.get("iris_y", 0.0))))
-            cx, cy = w*.5 + iris_x*w*.22, h*.5 + iris_y*h*.18
-            painter.drawEllipse(QRectF(cx-r, cy-r, 2*r, 2*r))
-            painter.setBrush(QColor("#17191c")); painter.drawEllipse(QRectF(cx-r*.48,cy-r*.48,r*.96,r*.96))
-            painter.setBrush(QColor("white")); painter.drawEllipse(QRectF(cx-r*.55,cy-r*.7,r*.35,r*.35))
+            if blink < 0.78:
+                iris = QColor("#62a6c8") if c.preset == "anime" else QColor("#79563c")
+                painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(iris)
+                r = h*(.23 if c.preset == "anime" else .19)
+                iris_x = max(-1.0, min(1.0, float(anim.get("iris_x", 0.0))))
+                iris_y = max(-1.0, min(1.0, float(anim.get("iris_y", 0.0))))
+                cx, cy = w*.5 + iris_x*w*.22, h*.5 + iris_y*h*.18
+                painter.drawEllipse(QRectF(cx-r, cy-r, 2*r, 2*r))
+                painter.setBrush(QColor("#17191c")); painter.drawEllipse(QRectF(cx-r*.48,cy-r*.48,r*.96,r*.96))
+                painter.setBrush(QColor("white")); painter.drawEllipse(QRectF(cx-r*.55,cy-r*.7,r*.35,r*.35))
         elif c.kind == "brow":
             p = QPainterPath()
             expression = anim.get("brow_expression", c.preset)
