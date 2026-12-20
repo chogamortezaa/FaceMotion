@@ -1,27 +1,24 @@
 # FaceMotion
 
-A lightweight Windows desktop tool for creating simple facial animations from a single portrait.
+نرم‌افزار دسکتاپ سبک برای ساخت حرکت ساده پلک و دهان از یک تصویر چهره.
 
-## First milestone
-- Load a portrait image.
-- Define eye and mouth regions manually.
-- Preview a simple blink and mouth-open animation.
-- Export a video as **WMV** through FFmpeg.
+## نسخه اولیه (MVP)
+- بازکردن تصویر پرتره
+- انتخاب دستی محدوده یک یا چند چشم و محدوده دهان با ماوس
+- پیش‌نمایش چرخه پلک‌زدن و باز و بسته شدن دهان
+- خروجی ویدئوی **WMV**
 
-## Requirements
-- Windows 10/11 x64
-- Python 3.11+
-- FFmpeg available on PATH (WMV export)
+## اجرا در Windows 10/11
+نیازمندی‌ها: Python 3.11+ و FFmpeg در PATH (برای خروجی WMV).
 
-## Development
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e .[dev]
+pip install -e ".[dev]"
 python -m facemotion
 ```
 
-WMV export requires an FFmpeg build with WMV2 and WMAv2 encoders. The application checks encoder availability before exporting.
+خروجی با کدک WMV2 ساخته می‌شود؛ FFmpeg نصب‌شده باید از encoder مربوط به WMV2 پشتیبانی کند.
 
-## Status
-Early MVP scaffold. Facial region editing and preview are the first implementation milestone; automatic face tracking, refined inpainting, audio-driven lip sync and installer packaging are planned.
+## محدودیت‌های فعلی
+این نسخه یک ابزار ساده و آزمایشی است: ناحیه‌ها دستی تعیین می‌شوند و حرکت دهان/پلک به‌صورت گرافیکی ساده شبیه‌سازی می‌شود. تشخیص خودکار اجزای صورت، بازسازی طبیعی بافت پشت پلک و لب، همگام‌سازی گفتار با صدا و بسته نصب ویندوز در مراحل بعدی اضافه می‌شوند.
