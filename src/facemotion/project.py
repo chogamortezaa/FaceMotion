@@ -5,9 +5,12 @@ from pathlib import Path
 from typing import Any
 
 
-def save_project(path: str | Path, image_path: str | Path,
-                 eye_regions: list[tuple[int, int, int, int]],
-                 mouth_region: tuple[int, int, int, int] | None) -> None:
+def save_project(
+    path: str | Path,
+    image_path: str | Path,
+    eye_regions: list[tuple[int, int, int, int]],
+    mouth_region: tuple[int, int, int, int] | None,
+) -> None:
     project_path = Path(path).resolve()
     source_path = Path(image_path).resolve()
     try:
@@ -22,14 +25,21 @@ def save_project(path: str | Path, image_path: str | Path,
         "mouth": list(map(int, mouth_region)) if mouth_region else None,
     }
     project_path.parent.mkdir(parents=True, exist_ok=True)
-    project_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary = project_path.with_suffix(project_path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    temporary.replace(project_path)
 
 
 def load_project(path: str | Path) -> dict[str, Any]:
     project_path = Path(path).resolve()
     payload = json.loads(project_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("ساختار فایل پروژه معتبر نیست.")
     if payload.get("format") != "FaceMotionProject" or payload.get("version") != 1:
         raise ValueError("فرمت یا نسخه فایل پروژه پشتیبانی نمی‌شود.")
+
     image_value = payload.get("image")
     if not isinstance(image_value, str) or not image_value.strip():
         raise ValueError("مسیر تصویر در فایل پروژه معتبر نیست.")
@@ -41,6 +51,8 @@ def load_project(path: str | Path) -> dict[str, Any]:
         if not isinstance(value, list) or len(value) != 4:
             raise ValueError(f"ناحیه {label} معتبر نیست.")
         result = tuple(int(item) for item in value)
+        if result[0] < 0 or result[1] < 0:
+            raise ValueError(f"مختصات ناحیه {label} نمی‌تواند منفی باشد.")
         if result[2] <= 0 or result[3] <= 0:
             raise ValueError(f"ابعاد ناحیه {label} باید مثبت باشد.")
         return result
