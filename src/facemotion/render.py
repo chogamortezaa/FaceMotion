@@ -77,6 +77,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
                 component.color = str(props["color"])
             component.width, component.height = width, height
             item = ComponentItem(component)
+            item.animation = props
             painter.save()
             painter.translate(x + width / 2, y + height / 2)
             painter.rotate(rotation)
