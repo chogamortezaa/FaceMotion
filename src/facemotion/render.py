@@ -15,9 +15,10 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
     painter = QPainter(frame)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     values = animation_values or {}
+    face_values = values.get("face", values) if isinstance(values, dict) else {}
     cycle = phase % 1.0
     blink = max(0.0, 1.0 - abs(cycle - 0.05) / 0.05)
-    if isinstance(values.get("blink"), (int, float)):
+    if isinstance(face_values.get("blink"), (int, float)):
         blink = max(0.0, min(1.0, float(values["blink"])))
 
     for x, y, w, h in eye_regions:
@@ -30,9 +31,9 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
             painter.fillRect(lid, skin)
             painter.setPen(QPen(QColor(55,45,40), max(1, h//12)))
             painter.drawLine(QPointF(x, y+h/2), QPointF(x+w, y+h/2))
-        if "iris_x" in values or "iris_y" in values:
-            ix = max(-1.0, min(1.0, float(values.get("iris_x", 0))))
-            iy = max(-1.0, min(1.0, float(values.get("iris_y", 0))))
+        if "iris_x" in face_values or "iris_y" in face_values:
+            ix = max(-1.0, min(1.0, float(face_values.get("iris_x", 0))))
+            iy = max(-1.0, min(1.0, float(face_values.get("iris_y", 0))))
             radius = max(2, min(w,h)//5)
             cx, cy = x+w/2+ix*w/4, y+h/2+iy*h/4
             painter.setPen(Qt.PenStyle.NoPen)
@@ -41,7 +42,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
             painter.setBrush(QColor(25,20,18))
             painter.drawEllipse(QPointF(cx,cy), max(1,radius/2), max(1,radius/2))
 
-    expression = values.get("brow_expression", "normal")
+    expression = face_values.get("brow_expression", "normal")
     for x,y,w,h in brow_regions or []:
         mid=y+h/2
         if expression == "angry":
@@ -56,7 +57,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
     if mouth_region:
         x,y,w,h=mouth_region
         openness=0.10+0.42*(0.5-0.5*math.cos(phase*2.0*math.pi))
-        if isinstance(values.get("mouth_open"),(int,float)):
+        if isinstance(face_values.get("mouth_open"),(int,float)):
             openness=0.04+0.55*max(0.0,min(1.0,float(values["mouth_open"])))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(35,25,30))
@@ -111,7 +112,7 @@ def export_wmv(image: QImage, eyes, mouth, output_path: str, duration: float=4.0
         assert process.stdin is not None
         count=max(1,int(round(duration*fps)))
         for index in range(count):
-            values=timeline.evaluate(index).get("face",{}) if timeline is not None else None
+            values=timeline.evaluate(index) if timeline is not None else None
             frame=fit_square(render_frame(image,eyes,mouth,index/count,values,brow_regions,components))
             process.stdin.write(frame.bits().tobytes())
         process.stdin.close()
