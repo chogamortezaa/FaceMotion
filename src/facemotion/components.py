@@ -80,6 +80,8 @@ class ComponentItem(QGraphicsItem):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         ink = QColor(c.color)
         painter.setPen(QPen(ink, max(2, h * .055), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.save()
+        painter.translate(0, (c.height - h) / 2)
         if c.kind == "eye":
             painter.setBrush(QBrush(QColor("#fffdf8")))
             if c.preset == "round":
@@ -128,6 +130,7 @@ class ComponentItem(QGraphicsItem):
                 p = QPainterPath()
                 p.moveTo(w*.08,h*.25); p.quadTo(w*.5,h*.95,w*.92,h*.25)
                 painter.drawPath(p)
+        painter.restore()
         if self.isSelected():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor("#35c9a5"), 1.5, Qt.PenStyle.DashLine))
