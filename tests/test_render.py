@@ -10,6 +10,12 @@ from facemotion.render import compose_image, save_image
 from facemotion.components import GraphicComponent
 
 
+@pytest.fixture(scope="module", autouse=True)
+def app():
+    instance = QApplication.instance() or QApplication([])
+    yield instance
+
+
 def image(w=180, h=120, color=QColor(210, 210, 210)):
     result = QImage(w, h, QImage.Format.Format_ARGB32)
     result.fill(color)
