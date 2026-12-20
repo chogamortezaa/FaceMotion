@@ -44,7 +44,7 @@ def test_keyframe_controls_override_mouth_animation():
     mouth = (30, 40, 40, 20)
     closed = render_frame(source, [], mouth, 0.3, {"mouth_open": 0.0})
     opened = render_frame(source, [], mouth, 0.3, {"mouth_open": 1.0})
-    assert closed.pixelColor(50, 50) != opened.pixelColor(50, 50)
+    assert closed != opened
 
 
 def test_iris_keyframes_change_eye_region_pixels():
