@@ -81,9 +81,14 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _read_image(path: str | Path):
-        # imdecode/fromfile also supports non-ASCII Windows paths.
         data = np.fromfile(str(path), dtype=np.uint8)
         return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+    def _sync_canvas_regions(self):
+        regions = [("eye", region) for region in self.eye_regions]
+        if self.mouth_region is not None:
+            regions.append(("mouth", self.mouth_region))
+        self.canvas.set_regions(regions)
 
     def _set_image(self, path: str | Path) -> bool:
         image = self._read_image(path)
@@ -99,6 +104,7 @@ class MainWindow(QMainWindow):
         self.image_path = Path(path).resolve()
         self.eye_regions = []
         self.mouth_region = None
+        self.canvas.set_regions([])
         self.canvas.set_image(pixmap)
         self.statusBar().showMessage(f"تصویر بارگذاری شد: {self.image_path}")
         return True
@@ -114,8 +120,6 @@ class MainWindow(QMainWindow):
     def add_region(self, kind, rect):
         if self.image is None:
             return
-        # Scene coordinates are image-pixel coordinates; fitInView only changes
-        # the view transform, not the graphics scene geometry.
         x = max(0, int(rect.x()))
         y = max(0, int(rect.y()))
         width = min(int(rect.width()), self.image.shape[1] - x)
@@ -131,6 +135,7 @@ class MainWindow(QMainWindow):
         else:
             self.mouth_region = region
             self.statusBar().showMessage("محدوده دهان ثبت شد.")
+        self._sync_canvas_regions()
 
     def clear_regions(self):
         if self.image is None:
@@ -138,6 +143,7 @@ class MainWindow(QMainWindow):
         self.preview_timer.stop()
         self.eye_regions.clear()
         self.mouth_region = None
+        self.canvas.set_regions([])
         self.canvas.set_image(self._pixmap(self.image))
         self.statusBar().showMessage("همه محدوده‌ها پاک شدند.")
 
@@ -174,6 +180,7 @@ class MainWindow(QMainWindow):
                 return
             self.eye_regions = project["eye_regions"]
             self.mouth_region = project["mouth_region"]
+            self._sync_canvas_regions()
             self.statusBar().showMessage(f"پروژه باز شد: {path}")
         except (OSError, ValueError, TypeError) as exc:
             QMessageBox.critical(self, "خطا در بازکردن پروژه", str(exc))
