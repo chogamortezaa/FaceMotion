@@ -83,7 +83,7 @@ class ComponentItem(QGraphicsItem):
         shape.moveTo(left, h*.52)
         shape.cubicTo(w*.22, h*(-.10 if n%4==0 else .04), w*.76, h*(-.10 if n%4==0 else .04), right, h*.48)
         shape.cubicTo(w*.77, h*1.08, w*.23, h*1.08, left, h*.52)
-        p.setPen(QPen(QColor("#4b3029"), max(1.2,h*.045), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setPen(QPen(QColor(ink), max(1.2,h*.045), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.setBrush(self._gradient(QRectF(0,0,w,h), "#ffffff", "#d9d2cc")); p.drawPath(shape)
         p.save(); p.setClipPath(shape)
         iris_colors = ["#6e9a9b","#806044","#527c55","#557da8","#9a704c"]
@@ -103,7 +103,7 @@ class ComponentItem(QGraphicsItem):
         p.restore()
         # Upper lid and fine crease.
         lid=QPainterPath(); lid.moveTo(left,h*.51); lid.cubicTo(w*.25,h*.02,w*.75,h*.02,right,h*.48)
-        p.setPen(QPen(QColor("#38241f"),max(1.4,h*.05),Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap)); p.drawPath(lid)
+        p.setPen(QPen(QColor(ink),max(1.4,h*.05),Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap)); p.drawPath(lid)
         crease=QPainterPath(); crease.moveTo(w*.15,h*.25); crease.quadTo(w*.5,-h*.13,w*.85,h*.24)
         p.setPen(QPen(QColor(125,83,75,105),max(1,h*.018))); p.drawPath(crease)
         if n%3==0:
@@ -133,8 +133,8 @@ class ComponentItem(QGraphicsItem):
         path.cubicTo(w*.22,h*top,w*.34,h*(.12+(n%3)*.035),w*.50,h*.35)
         path.cubicTo(w*.66,h*(.12+(n%3)*.035),w*.78,h*top,w*.96,h*.48)
         path.cubicTo(w*.74,h*.84,w*.27,h*.88,w*.04,h*.48)
-        p.setPen(QPen(QColor("#6f2934"),max(1.2,h*.025)))
-        p.setBrush(self._gradient(QRectF(0,h*.15,w,h*.75),"#d87982","#8d3546")); p.drawPath(path)
+        p.setPen(QPen(QColor(ink).darker(155),max(1.2,h*.025)))
+        p.setBrush(self._gradient(QRectF(0,h*.15,w,h*.75),QColor(ink).lighter(145),QColor(ink).darker(145))); p.drawPath(path)
         inner=QPainterPath(); inner.moveTo(w*.10,h*.49)
         inner.cubicTo(w*.30,h*.40,w*.70,h*.40,w*.90,h*.49)
         inner.cubicTo(w*.72,h*.70,w*.28,h*.72,w*.10,h*.49)
