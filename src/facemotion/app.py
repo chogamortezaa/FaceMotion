@@ -84,6 +84,19 @@ class MainWindow(QMainWindow):
         recolor = QPushButton("رنگ جزء")
         recolor.clicked.connect(self.recolor_selected_component)
         toolbar.addWidget(recolor)
+        toolbar.addWidget(self._label("عرض"))
+        self.component_width = QSpinBox()
+        self.component_width.setRange(2, 2000)
+        self.component_width.setValue(150)
+        toolbar.addWidget(self.component_width)
+        toolbar.addWidget(self._label("ارتفاع"))
+        self.component_height = QSpinBox()
+        self.component_height.setRange(2, 2000)
+        self.component_height.setValue(90)
+        toolbar.addWidget(self.component_height)
+        resize_component = QPushButton("اعمال اندازه")
+        resize_component.clicked.connect(self.resize_selected_component)
+        toolbar.addWidget(resize_component)
 
         toolbar.addSeparator()
         toolbar.addWidget(self._label("مدت (ثانیه)"))
@@ -127,6 +140,18 @@ class MainWindow(QMainWindow):
             item.setRotation(angle)
             item.component.rotation = angle
 
+    def resize_selected_component(self):
+        item = self.canvas.selected_component()
+        if item is None:
+            QMessageBox.information(self, "FaceMotion", "ابتدا یک جزء گرافیکی را انتخاب کنید.")
+            return
+        from PySide6.QtCore import QRectF
+        item.prepareGeometryChange()
+        item.component.width = float(self.component_width.value())
+        item.component.height = float(self.component_height.value())
+        item.setTransformOriginPoint(item.component.width / 2, item.component.height / 2)
+        item.update()
+
     def recolor_selected_component(self):
         item = self.canvas.selected_component()
         if item is None:
@@ -150,6 +175,11 @@ class MainWindow(QMainWindow):
         self.timeline_property.addItem("حرکت عنبیه افقی", "iris_x")
         self.timeline_property.addItem("حرکت عنبیه عمودی", "iris_y")
         self.timeline_property.addItem("حالت ابرو", "brow_expression")
+        self.timeline_property.addItem("موقعیت افقی جزء انتخاب‌شده", "component_x")
+        self.timeline_property.addItem("موقعیت عمودی جزء انتخاب‌شده", "component_y")
+        self.timeline_property.addItem("عرض جزء انتخاب‌شده", "component_width")
+        self.timeline_property.addItem("ارتفاع جزء انتخاب‌شده", "component_height")
+        self.timeline_property.addItem("چرخش جزء انتخاب‌شده", "component_rotation")
         form.addRow("ویژگی", self.timeline_property)
         self.timeline_value = QDoubleSpinBox()
         self.timeline_value.setRange(-1.0, 1.0)
@@ -179,7 +209,15 @@ class MainWindow(QMainWindow):
         value = self.timeline_value.value()
         if prop == "brow_expression":
             value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
-        self.timeline.set_keyframe("face", prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
+        if prop.startswith("component_"):
+            item = self.canvas.selected_component()
+            if item is None:
+                QMessageBox.information(self, "FaceMotion", "برای ثبت فریم جزء، ابتدا آن را روی تصویر انتخاب کنید.")
+                return
+            component_prop = prop.removeprefix("component_")
+            self.timeline.set_keyframe(item.component.id, component_prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
+        else:
+            self.timeline.set_keyframe("face", prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
         count = sum(len(track.keyframes) for props in self.timeline.tracks.values() for track in props.values())
         self.timeline_info.setText(f"{count} فریم کلیدی ثبت شده است.")
         self.statusBar().showMessage("فریم کلیدی ثبت شد؛ پروژه را ذخیره کنید.")
@@ -310,7 +348,7 @@ class MainWindow(QMainWindow):
             return
         if self.preview_timer.isActive():
             self.preview_timer.stop()
-            self.canvas.set_image(self._pixmap(self.image))
+            self.canvas.set_preview_image(self._pixmap(self.image), False)
         else:
             self.preview_index = 0
             self.preview_timer.start(max(1, round(1000 / self.fps.value())))
@@ -320,14 +358,14 @@ class MainWindow(QMainWindow):
             self.preview_timer.stop()
             return
         cycle_frames = max(1, self.duration.value() * self.fps.value())
+        values = self.timeline.evaluate(self.preview_index)
         frame = render_frame(
             self.image, self.eye_regions, self.mouth_region,
             (self.preview_index % cycle_frames) / cycle_frames,
-            self.timeline.evaluate(self.preview_index).get("face", {}),
-            self.brow_regions,
+            values, self.brow_regions, self.canvas.get_components(),
         )
         self.preview_index += 1
-        self.canvas.set_image(self._pixmap(frame))
+        self.canvas.set_preview_image(self._pixmap(frame), True)
 
     @staticmethod
     def _pixmap(frame):
@@ -337,7 +375,7 @@ class MainWindow(QMainWindow):
         if self.image is None:
             QMessageBox.information(self, "FaceMotion", "ابتدا یک تصویر باز کنید.")
             return
-        if not self.eye_regions and self.mouth_region is None and not self.brow_regions:
+        if not self.eye_regions and self.mouth_region is None and not self.brow_regions and not self.canvas.get_components():
             QMessageBox.information(
                 self, "FaceMotion", "ابتدا محدوده چشم یا دهان را مشخص کنید."
             )
@@ -358,6 +396,7 @@ class MainWindow(QMainWindow):
                 self.image, self.eye_regions, self.mouth_region, path,
                 duration=float(self.duration.value()), fps=self.fps.value(),
                 timeline=self.timeline, brow_regions=self.brow_regions,
+                components=self.canvas.get_components(),
             )
             QMessageBox.information(self, "FaceMotion", f"ویدئو ذخیره شد:\n{path}")
             self.statusBar().showMessage("خروجی WMV آماده است.")
