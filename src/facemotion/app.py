@@ -389,6 +389,7 @@ class MainWindow(QMainWindow):
             path += ".wmv"
         try:
             self.preview_timer.stop()
+            self.canvas.set_preview_image(self._pixmap(self.image), False)
             self.statusBar().showMessage("در حال ساخت ویدئو...")
             QApplication.processEvents()
             export_wmv(
