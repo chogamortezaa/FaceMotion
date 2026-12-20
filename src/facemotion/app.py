@@ -201,6 +201,7 @@ class MainWindow(QMainWindow):
         self.preview_timer.stop()
         self.eye_regions.clear()
         self.mouth_region = None
+        self.brow_regions.clear()
         self.canvas.set_regions([])
         self.canvas.set_image(self._pixmap(self.image))
         self.statusBar().showMessage("همه محدوده‌ها پاک شدند.")
@@ -282,7 +283,7 @@ class MainWindow(QMainWindow):
         if self.image is None:
             QMessageBox.information(self, "FaceMotion", "ابتدا یک تصویر باز کنید.")
             return
-        if not self.eye_regions and self.mouth_region is None:
+        if not self.eye_regions and self.mouth_region is None and not self.brow_regions:
             QMessageBox.information(
                 self, "FaceMotion", "ابتدا محدوده چشم یا دهان را مشخص کنید."
             )
