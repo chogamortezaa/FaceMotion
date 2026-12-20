@@ -13,7 +13,7 @@ PRESETS = {
     "brow": tuple(f"brow_{i:02d}" for i in range(1, 21)),
     "mouth": tuple(f"mouth_{i:02d}" for i in range(1, 21)),
 }
-PRESET_LABELS = {
+LEGACY_PRESETS = {"eye": {"classic": 1, "round": 2, "anime": 3}, "brow": {"soft": 1, "thick": 2, "angry": 3, "sad": 4}, "mouth": {"smile": 1, "open": 2, "laugh": 3}}\nPRESET_LABELS = {
     kind: {f"{kind}_{i:02d}": f"{label} {i:02d}" for i in range(1, 21)}
     for kind, label in (("eye", "چشم"), ("brow", "ابرو"), ("mouth", "دهان"))
 }
@@ -32,7 +32,7 @@ class GraphicComponent:
     id: str = ""
 
     def __post_init__(self):
-        if self.kind not in KINDS or self.preset not in PRESETS[self.kind]:
+        if self.kind not in KINDS or (self.preset not in PRESETS[self.kind] and self.preset not in LEGACY_PRESETS[self.kind]):
             raise ValueError("نوع یا الگوی جزء گرافیکی معتبر نیست.")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("ابعاد جزء باید مثبت باشند.")
@@ -148,7 +148,7 @@ class ComponentItem(QGraphicsItem):
         p.drawArc(QRectF(w*.28,h*.57,w*.44,h*.19),205*16,130*16)
 
     def paint(self, painter, option, widget=None):
-        c=self.component; w,h=c.width,c.height; n=int(c.preset.rsplit("_",1)[1])
+        c=self.component; w,h=c.width,c.height; n = int(c.preset.rsplit("_", 1)[1]) if c.preset.rsplit("_", 1)[-1].isdigit() else LEGACY_PRESETS[c.kind][c.preset]
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.save()
         if c.kind=="eye": self._eye(painter,w,h,n,c.color)
