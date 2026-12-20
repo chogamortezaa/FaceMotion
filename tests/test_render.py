@@ -44,7 +44,7 @@ def test_keyframe_controls_override_mouth_animation():
     mouth = (30, 40, 40, 20)
     closed = render_frame(source, [], mouth, 0.3, {"mouth_open": 0.0})
     opened = render_frame(source, [], mouth, 0.3, {"mouth_open": 1.0})
-    assert closed != opened
+    assert any(closed.pixelColor(x, y) != opened.pixelColor(x, y) for y in range(40, 60) for x in range(30, 70))
 
 
 def test_iris_keyframes_change_eye_region_pixels():
@@ -52,7 +52,7 @@ def test_iris_keyframes_change_eye_region_pixels():
     eye = [(20, 25, 50, 20)]
     centered = render_frame(source, eye, None, 0.3, {"iris_x": 0.0})
     moved = render_frame(source, eye, None, 0.3, {"iris_x": 1.0})
-    assert centered != moved
+    assert any(centered.pixelColor(x, y) != moved.pixelColor(x, y) for y in range(25, 45) for x in range(20, 70))
 
 
 def test_brow_expression_renders_differently():
@@ -60,4 +60,4 @@ def test_brow_expression_renders_differently():
     brow = [(20, 15, 50, 10)]
     normal = render_frame(source, [], None, 0.3, {"brow_expression": "normal"}, brow)
     angry = render_frame(source, [], None, 0.3, {"brow_expression": "angry"}, brow)
-    assert normal != angry
+    assert any(normal.pixelColor(x, y) != angry.pixelColor(x, y) for y in range(15, 25) for x in range(20, 70))
