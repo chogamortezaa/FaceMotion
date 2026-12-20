@@ -15,6 +15,7 @@ def render_frame(
     mouth_region: tuple[int, int, int, int] | None,
     phase: float,
     animation_values: dict | None = None,
+    brow_regions: list[tuple[int, int, int, int]] | None = None,
 ) -> np.ndarray:
     """Render a simple, stylized blink and mouth movement frame."""
     frame = image.copy()
@@ -48,6 +49,27 @@ def render_frame(
         cv2.rectangle(frame, (x0, lid_top), (x1 - 1, lid_bottom), skin, -1, cv2.LINE_AA)
         cv2.line(frame, (x0, center_y), (x1 - 1, center_y),
                  (55, 45, 40), max(1, (y1 - y0) // 12), cv2.LINE_AA)
+
+    if animation_values and eye_regions and ("iris_x" in animation_values or "iris_y" in animation_values):
+        iris_x = float(np.clip(animation_values.get("iris_x", 0.0), -1.0, 1.0))
+        iris_y = float(np.clip(animation_values.get("iris_y", 0.0), -1.0, 1.0))
+        for ex, ey, ew, eh in eye_regions:
+            radius = max(2, min(ew, eh) // 5)
+            cx = int(ex + ew / 2 + iris_x * max(0, ew / 4))
+            cy = int(ey + eh / 2 + iris_y * max(0, eh / 4))
+            cv2.circle(frame, (cx, cy), radius, (190, 135, 55), -1, cv2.LINE_AA)
+            cv2.circle(frame, (cx, cy), max(1, radius // 2), (25, 20, 18), -1, cv2.LINE_AA)
+    if brow_regions:
+        expression = (animation_values or {}).get("brow_expression", "normal")
+        for bx, by, bw, bh in brow_regions:
+            y = by + bh // 2
+            if expression == "angry":
+                start, end = (bx, y - bh // 3), (bx + bw, y + bh // 3)
+            elif expression == "sad":
+                start, end = (bx, y + bh // 3), (bx + bw, y - bh // 3)
+            else:
+                start, end = (bx, y), (bx + bw, y)
+            cv2.line(frame, start, end, (45, 35, 30), max(2, bh // 3), cv2.LINE_AA)
 
     if mouth_region:
         x, y, region_width, region_height = mouth_region
@@ -91,6 +113,7 @@ def export_wmv(
     fps: int = 24,
     ffmpeg: str = "ffmpeg",
     timeline=None,
+    brow_regions=None,
 ) -> None:
     if duration <= 0:
         raise ValueError("مدت ویدئو باید بیشتر از صفر باشد.")
@@ -112,7 +135,7 @@ def export_wmv(
         frame_count = max(1, int(round(duration * fps)))
         for index in range(frame_count):
             values = timeline.evaluate(index).get("face", {}) if timeline is not None else None
-            frame = render_frame(image, eyes, mouth, index / frame_count, values)
+            frame = render_frame(image, eyes, mouth, index / frame_count, values, brow_regions)
             process.stdin.write(fit_square(frame).tobytes())
         process.stdin.close()
         assert process.stderr is not None

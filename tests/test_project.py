@@ -59,3 +59,12 @@ def test_non_object_project_is_rejected(tmp_path: Path):
     project_file.write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="ساختار"):
         load_project(project_file)
+
+
+def test_project_round_trip_persists_brow_regions(tmp_path):
+    image = tmp_path / "face.png"
+    image.write_bytes(b"x")
+    path = tmp_path / "brow.fmp"
+    save_project(path, image, [], None, {}, [(10, 12, 30, 8)])
+    loaded = load_project(path)
+    assert loaded["brow_regions"] == [(10, 12, 30, 8)]

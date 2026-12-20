@@ -42,3 +42,19 @@ def test_keyframe_controls_override_mouth_animation():
     closed = render_frame(image, [], mouth, 0.3, {"mouth_open": 0.0})
     opened = render_frame(image, [], mouth, 0.3, {"mouth_open": 1.0})
     assert not np.array_equal(closed, opened)
+
+
+def test_iris_keyframes_change_eye_region_pixels():
+    image = np.full((80, 100, 3), 180, dtype=np.uint8)
+    eye = [(20, 25, 50, 20)]
+    centered = render_frame(image, eye, None, 0.3, {"iris_x": 0.0})
+    moved = render_frame(image, eye, None, 0.3, {"iris_x": 1.0})
+    assert not np.array_equal(centered, moved)
+
+
+def test_brow_expression_renders_in_selected_region():
+    image = np.full((80, 100, 3), 180, dtype=np.uint8)
+    brow = [(20, 15, 50, 10)]
+    normal = render_frame(image, [], None, 0.3, {"brow_expression": "normal"}, brow)
+    angry = render_frame(image, [], None, 0.3, {"brow_expression": "angry"}, brow)
+    assert not np.array_equal(normal, angry)

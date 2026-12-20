@@ -11,6 +11,7 @@ def save_project(
     eye_regions: list[tuple[int, int, int, int]],
     mouth_region: tuple[int, int, int, int] | None,
     timeline: dict[str, Any] | None = None,
+    brow_regions: list[tuple[int, int, int, int]] | None = None,
 ) -> None:
     project_path = Path(path).resolve()
     source_path = Path(image_path).resolve()
@@ -25,6 +26,7 @@ def save_project(
         "eyes": [list(map(int, region)) for region in eye_regions],
         "mouth": list(map(int, mouth_region)) if mouth_region else None,
         "timeline": timeline or {},
+        "brows": [list(map(int, region)) for region in (brow_regions or [])],
     }
     project_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = project_path.with_suffix(project_path.suffix + ".tmp")
@@ -65,7 +67,11 @@ def load_project(path: str | Path) -> dict[str, Any]:
     eyes = [region(item, "چشم") for item in eyes_data]
     mouth_data = payload.get("mouth")
     mouth = region(mouth_data, "دهان") if mouth_data is not None else None
+    brows_data = payload.get("brows", [])
+    if not isinstance(brows_data, list):
+        raise ValueError("فهرست ناحیه‌های ابرو معتبر نیست.")
+    brows = [region(item, "ابرو") for item in brows_data]
     timeline = payload.get("timeline", {})
     if not isinstance(timeline, dict):
         raise ValueError("ساختار تایم‌لاین پروژه معتبر نیست.")
-    return {"image_path": image_path, "eye_regions": eyes, "mouth_region": mouth, "timeline": timeline}
+    return {"image_path": image_path, "eye_regions": eyes, "mouth_region": mouth, "timeline": timeline, "brow_regions": brows}

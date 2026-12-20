@@ -31,6 +31,7 @@ class MainWindow(QMainWindow):
         self.image_path: Path | None = None
         self.eye_regions: list[tuple[int, int, int, int]] = []
         self.mouth_region: tuple[int, int, int, int] | None = None
+        self.brow_regions: list[tuple[int, int, int, int]] = []
         self.timeline = AnimationTimeline()
         self.preview_timer = QTimer(self)
         self.preview_timer.timeout.connect(self.preview_step)
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
         self.region_mode = QComboBox()
         self.region_mode.addItem("انتخاب چشم", "eye")
         self.region_mode.addItem("انتخاب دهان", "mouth")
+        self.region_mode.addItem("انتخاب ابرو", "brow")
         self.region_mode.currentIndexChanged.connect(
             lambda: setattr(self.canvas, "mode", self.region_mode.currentData())
         )
@@ -136,6 +138,7 @@ class MainWindow(QMainWindow):
 
     def _sync_canvas_regions(self):
         regions = [("eye", region) for region in self.eye_regions]
+        regions.extend(("brow", region) for region in self.brow_regions)
         if self.mouth_region is not None:
             regions.append(("mouth", self.mouth_region))
         self.canvas.set_regions(regions)
@@ -154,6 +157,7 @@ class MainWindow(QMainWindow):
         self.image_path = Path(path).resolve()
         self.eye_regions = []
         self.mouth_region = None
+        self.brow_regions = []
         self.timeline = AnimationTimeline()
         self.canvas.set_regions([])
         self.canvas.set_image(pixmap)
@@ -183,6 +187,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 f"محدوده چشم ثبت شد ({len(self.eye_regions)})."
             )
+        elif kind == "brow":
+            self.brow_regions.append(region)
+            self.statusBar().showMessage(f"محدوده ابرو ثبت شد ({len(self.brow_regions)}).")
         else:
             self.mouth_region = region
             self.statusBar().showMessage("محدوده دهان ثبت شد.")
@@ -211,7 +218,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(".fmp"):
             path += ".fmp"
         try:
-            write_project(path, self.image_path, self.eye_regions, self.mouth_region, self.timeline.to_dict())
+            write_project(path, self.image_path, self.eye_regions, self.mouth_region, self.timeline.to_dict(), self.brow_regions)
             self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
@@ -232,6 +239,7 @@ class MainWindow(QMainWindow):
             self.eye_regions = project["eye_regions"]
             self.mouth_region = project["mouth_region"]
             self.timeline = AnimationTimeline.from_dict(project.get("timeline", {}))
+            self.brow_regions = project.get("brow_regions", [])
             self._sync_canvas_regions()
             self.statusBar().showMessage(f"پروژه باز شد: {path}")
         except (OSError, ValueError, TypeError) as exc:
@@ -257,6 +265,7 @@ class MainWindow(QMainWindow):
             self.image, self.eye_regions, self.mouth_region,
             (self.preview_index % cycle_frames) / cycle_frames,
             self.timeline.evaluate(self.preview_index).get("face", {}),
+            self.brow_regions,
         )
         self.preview_index += 1
         self.canvas.set_image(self._pixmap(frame))
@@ -293,7 +302,7 @@ class MainWindow(QMainWindow):
             export_wmv(
                 self.image, self.eye_regions, self.mouth_region, path,
                 duration=float(self.duration.value()), fps=self.fps.value(),
-                timeline=self.timeline,
+                timeline=self.timeline, brow_regions=self.brow_regions,
             )
             QMessageBox.information(self, "FaceMotion", f"ویدئو ذخیره شد:\n{path}")
             self.statusBar().showMessage("خروجی WMV آماده است.")

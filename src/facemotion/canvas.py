@@ -38,7 +38,7 @@ class FaceCanvas(QGraphicsView):
 
     def _draw_regions(self):
         for kind, (x, y, width, height) in self.regions:
-            color = QColor("#35c9a5" if kind == "eye" else "#ffb454")
+            color = QColor("#35c9a5" if kind == "eye" else ("#b58cff" if kind == "brow" else "#ffb454"))
             item = QGraphicsRectItem(QRectF(x, y, width, height))
             item.setPen(QPen(color, 2))
             item.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 35)))
@@ -55,7 +55,7 @@ class FaceCanvas(QGraphicsView):
         if event.button() == Qt.MouseButton.LeftButton and not self.pixmap_item.pixmap().isNull():
             self.origin = self.mapToScene(event.position().toPoint())
             self.rubber = QGraphicsRectItem()
-            color = QColor("#35c9a5" if self.mode == "eye" else "#ffb454")
+            color = QColor("#35c9a5" if self.mode == "eye" else ("#b58cff" if self.mode == "brow" else "#ffb454"))
             self.rubber.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
             self.rubber.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 35)))
             self.rubber.setZValue(2)
