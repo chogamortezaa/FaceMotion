@@ -14,6 +14,7 @@ def render_frame(
     eye_regions: list[tuple[int, int, int, int]],
     mouth_region: tuple[int, int, int, int] | None,
     phase: float,
+    animation_values: dict | None = None,
 ) -> np.ndarray:
     """Render a simple, stylized blink and mouth movement frame."""
     frame = image.copy()
@@ -21,6 +22,8 @@ def render_frame(
 
     cycle = phase % 1.0
     blink = max(0.0, 1.0 - abs(cycle - 0.05) / 0.05)
+    if animation_values and isinstance(animation_values.get("blink"), (int, float)):
+        blink = float(np.clip(animation_values["blink"], 0.0, 1.0))
 
     for x, y, region_width, region_height in eye_regions:
         x0 = max(0, x)
@@ -52,6 +55,8 @@ def render_frame(
         y0, y1 = max(0, y), min(height, y + region_height)
         if x1 > x0 and y1 > y0:
             openness = 0.10 + 0.42 * (0.5 - 0.5 * np.cos(phase * 2.0 * np.pi))
+            if animation_values and isinstance(animation_values.get("mouth_open"), (int, float)):
+                openness = 0.04 + 0.55 * float(np.clip(animation_values["mouth_open"], 0.0, 1.0))
             center = ((x0 + x1) // 2, (y0 + y1) // 2)
             axes = (max(1, (x1 - x0) // 2), max(1, int((y1 - y0) * openness)))
             cv2.ellipse(frame, center, axes, 0, 0, 360, (35, 25, 30), -1, cv2.LINE_AA)

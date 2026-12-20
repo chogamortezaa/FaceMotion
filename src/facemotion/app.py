@@ -5,14 +5,15 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QAction, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QMainWindow, QMessageBox,
-    QSpinBox, QToolBar,
+    QSpinBox, QToolBar, QDockWidget, QWidget, QFormLayout, QPushButton, QDoubleSpinBox, QSlider, QLabel,
 )
 
 from .canvas import FaceCanvas
+from .animation import AnimationTimeline
 from .project import load_project, save_project as write_project
 from .render import export_wmv, render_frame
 
@@ -30,9 +31,11 @@ class MainWindow(QMainWindow):
         self.image_path: Path | None = None
         self.eye_regions: list[tuple[int, int, int, int]] = []
         self.mouth_region: tuple[int, int, int, int] | None = None
+        self.timeline = AnimationTimeline()
         self.preview_timer = QTimer(self)
         self.preview_timer.timeout.connect(self.preview_step)
         self.preview_index = 0
+        self._build_timeline_panel()
 
         toolbar = QToolBar("Main")
         toolbar.setMovable(False)
@@ -74,6 +77,53 @@ class MainWindow(QMainWindow):
             "تصویر را باز کنید؛ سپس با ماوس محدوده چشم و دهان را مشخص کنید."
         )
 
+    def _build_timeline_panel(self):
+        dock = QDockWidget("انیمیشن و فریم کلیدی", self)
+        panel = QWidget()
+        form = QFormLayout(panel)
+        self.timeline_frame = QSpinBox()
+        self.timeline_frame.setRange(0, 100000)
+        form.addRow("شماره فریم", self.timeline_frame)
+        self.timeline_property = QComboBox()
+        self.timeline_property.addItem("پلک چشم", "blink")
+        self.timeline_property.addItem("باز شدن دهان", "mouth_open")
+        self.timeline_property.addItem("حرکت عنبیه افقی", "iris_x")
+        self.timeline_property.addItem("حرکت عنبیه عمودی", "iris_y")
+        self.timeline_property.addItem("حالت ابرو", "brow_expression")
+        form.addRow("ویژگی", self.timeline_property)
+        self.timeline_value = QDoubleSpinBox()
+        self.timeline_value.setRange(-1.0, 1.0)
+        self.timeline_value.setSingleStep(0.1)
+        self.timeline_value.setDecimals(2)
+        form.addRow("مقدار", self.timeline_value)
+        self.timeline_interpolation = QComboBox()
+        self.timeline_interpolation.addItem("خطی", "linear")
+        self.timeline_interpolation.addItem("نرم", "smooth")
+        self.timeline_interpolation.addItem("ثابت", "hold")
+        form.addRow("میان‌یابی", self.timeline_interpolation)
+        button = QPushButton("ثبت فریم کلیدی")
+        button.clicked.connect(self.add_timeline_keyframe)
+        form.addRow(button)
+        self.timeline_scrubber = QSlider(Qt.Orientation.Horizontal)
+        self.timeline_scrubber.setRange(0, 120)
+        self.timeline_scrubber.valueChanged.connect(self.timeline_frame.setValue)
+        form.addRow("تایم‌لاین", self.timeline_scrubber)
+        self.timeline_info = QLabel("هنوز فریم کلیدی ثبت نشده است.")
+        self.timeline_info.setWordWrap(True)
+        form.addRow(self.timeline_info)
+        dock.setWidget(panel)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+
+    def add_timeline_keyframe(self):
+        prop = self.timeline_property.currentData()
+        value = self.timeline_value.value()
+        if prop == "brow_expression":
+            value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
+        self.timeline.set_keyframe("face", prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
+        count = sum(len(track.keyframes) for props in self.timeline.tracks.values() for track in props.values())
+        self.timeline_info.setText(f"{count} فریم کلیدی ثبت شده است.")
+        self.statusBar().showMessage("فریم کلیدی ثبت شد؛ پروژه را ذخیره کنید.")
+
     @staticmethod
     def _label(text):
         from PySide6.QtWidgets import QLabel
@@ -104,6 +154,7 @@ class MainWindow(QMainWindow):
         self.image_path = Path(path).resolve()
         self.eye_regions = []
         self.mouth_region = None
+        self.timeline = AnimationTimeline()
         self.canvas.set_regions([])
         self.canvas.set_image(pixmap)
         self.statusBar().showMessage(f"تصویر بارگذاری شد: {self.image_path}")
@@ -160,7 +211,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(".fmp"):
             path += ".fmp"
         try:
-            write_project(path, self.image_path, self.eye_regions, self.mouth_region)
+            write_project(path, self.image_path, self.eye_regions, self.mouth_region, self.timeline.to_dict())
             self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
@@ -180,6 +231,7 @@ class MainWindow(QMainWindow):
                 return
             self.eye_regions = project["eye_regions"]
             self.mouth_region = project["mouth_region"]
+            self.timeline = AnimationTimeline.from_dict(project.get("timeline", {}))
             self._sync_canvas_regions()
             self.statusBar().showMessage(f"پروژه باز شد: {path}")
         except (OSError, ValueError, TypeError) as exc:
@@ -204,6 +256,7 @@ class MainWindow(QMainWindow):
         frame = render_frame(
             self.image, self.eye_regions, self.mouth_region,
             (self.preview_index % cycle_frames) / cycle_frames,
+            self.timeline.evaluate(self.preview_index).get("face", {}),
         )
         self.preview_index += 1
         self.canvas.set_image(self._pixmap(frame))
