@@ -111,19 +111,21 @@ class ComponentItem(QGraphicsItem):
                 p.moveTo(w*.04,h*.65); p.quadTo(w*.5,h*.05,w*.96,h*.65)
             painter.drawPath(p)
         else:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            p = QPainterPath()
-            if c.preset == "smile":
-                p.moveTo(w*.08,h*.25); p.quadTo(w*.5,h*.95,w*.92,h*.25)
-            elif c.preset == "laugh":
+            if "mouth_open" in anim or c.preset in {"open", "laugh"}:
+                painter.setPen(QPen(ink, max(1.5, h * .035)))
                 painter.setBrush(QColor("#5a1722"))
-                painter.drawEllipse(QRectF(w*.08,h*.08,w*.84,h*.84))
-                painter.setBrush(QColor("#fff4e8"))
-                painter.drawRoundedRect(QRectF(w*.2,h*.12,w*.6,h*.25),h*.08,h*.08)
+                painter.drawEllipse(QRectF(w*.10, h*.08, w*.80, h*.84))
+                if h > 12:
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(QColor("#fff4e8"))
+                    painter.drawRoundedRect(QRectF(w*.22, h*.10, w*.56, h*.22), h*.07, h*.07)
+                if h > 28:
+                    painter.setBrush(QColor("#d95d78"))
+                    painter.drawEllipse(QRectF(w*.34, h*.60, w*.32, h*.23))
             else:
-                painter.setBrush(QColor("#5a1722"))
-                painter.drawEllipse(QRectF(w*.12,h*.08,w*.76,h*.84))
-            if c.preset == "smile":
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                p = QPainterPath()
+                p.moveTo(w*.08,h*.25); p.quadTo(w*.5,h*.95,w*.92,h*.25)
                 painter.drawPath(p)
         if self.isSelected():
             painter.setBrush(Qt.BrushStyle.NoBrush)
