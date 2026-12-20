@@ -31,6 +31,12 @@ class FaceCanvas(QGraphicsView):
         self._draw_regions()
         self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
 
+    def set_preview_image(self, pixmap: QPixmap, preview: bool):
+        self.pixmap_item.setPixmap(pixmap)
+        for item in self.component_items:
+            item.setVisible(not preview)
+        self.viewport().update()
+
     def set_regions(self, regions):
         for item in self.overlay_items:
             if item.scene() is self.scene(): self.scene().removeItem(item)
