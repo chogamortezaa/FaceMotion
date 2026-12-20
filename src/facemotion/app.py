@@ -234,12 +234,40 @@ class MainWindow(QMainWindow):
         self.timeline_scrubber = QSlider(Qt.Orientation.Horizontal)
         self.timeline_scrubber.setRange(0, 120)
         self.timeline_scrubber.valueChanged.connect(self.timeline_frame.setValue)
+        self.timeline_frame.valueChanged.connect(self.timeline_scrubber.setValue)
         form.addRow("تایم‌لاین", self.timeline_scrubber)
+        preview_frame = QPushButton("نمایش فریم انتخاب‌شده")
+        preview_frame.clicked.connect(self.show_timeline_frame)
+        form.addRow(preview_frame)
+        restore_canvas = QPushButton("بازگشت به ویرایش")
+        restore_canvas.clicked.connect(self.restore_editing_canvas)
+        form.addRow(restore_canvas)
         self.timeline_info = QLabel("هنوز فریم کلیدی ثبت نشده است.")
         self.timeline_info.setWordWrap(True)
         form.addRow(self.timeline_info)
         dock.setWidget(panel)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+
+    def show_timeline_frame(self):
+        if self.image is None:
+            return
+        self.preview_timer.stop()
+        frame_number = self.timeline_frame.value()
+        cycle_frames = max(1, self.duration.value() * self.fps.value())
+        frame = render_frame(
+            self.image, self.eye_regions, self.mouth_region,
+            (frame_number % cycle_frames) / cycle_frames,
+            self.timeline.evaluate(frame_number), self.brow_regions,
+            self.canvas.get_components(),
+        )
+        self.canvas.set_preview_image(self._pixmap(frame), True)
+        self.statusBar().showMessage(f"پیش‌نمایش فریم {frame_number}")
+
+    def restore_editing_canvas(self):
+        self.preview_timer.stop()
+        if self.image is not None:
+            self.canvas.set_preview_image(self._pixmap(self.image), False)
+            self.statusBar().showMessage("حالت ویرایش آماده است.")
 
     def add_timeline_keyframe(self):
         prop = self.timeline_property.currentData()
