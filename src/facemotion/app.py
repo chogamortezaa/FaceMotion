@@ -40,44 +40,11 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda checked=False, fn=callback: fn())
             toolbar.addAction(action)
 
-        self.paint_action = QAction("قلم نقاشی", self)
-        self.paint_action.setCheckable(True)
-        self.paint_action.toggled.connect(lambda enabled: self.canvas.set_paint_options(enabled=enabled))
-        toolbar.addAction(self.paint_action)
-        self.paint_color = "#e53935"
-        color_button = QPushButton("رنگ قلم")
-        color_button.clicked.connect(self.choose_paint_color)
-        toolbar.addWidget(color_button)
-        self.paint_size = QSpinBox()
-        self.paint_size.setRange(1, 60)
-        self.paint_size.setValue(5)
-        self.paint_size.setToolTip("ضخامت قلم")
-        self.paint_size.valueChanged.connect(lambda value: self.canvas.set_paint_options(width=value))
-        toolbar.addWidget(self.paint_size)
-        palette_colors = ["#171717", "#ffffff", "#e53935", "#ff9800", "#fdd835", "#43a047", "#00acc1", "#1e88e5", "#8e24aa", "#ec407a", "#8d6e63"]
-        for shade in palette_colors:
-            swatch = QPushButton(" ")
-            swatch.setFixedSize(22, 22)
-            swatch.setToolTip(shade)
-            swatch.setStyleSheet(f"background:{shade}; border:1px solid #888; border-radius:11px;")
-            swatch.clicked.connect(lambda checked=False, value=shade: self.set_paint_color(value))
-            toolbar.addWidget(swatch)
-
         self._build_library_panel()
         self.canvas.scene().selectionChanged.connect(self.sync_component_controls)
         self.statusBar().showMessage(
             "پس‌زمینه را باز کنید؛ از کتابخانه چشم، ابرو یا دهان اضافه کنید و با کشیدن ماوس جابه‌جا کنید."
         )
-
-    def set_paint_color(self, color):
-        self.paint_color = color
-        self.canvas.set_paint_options(color=color)
-        self.statusBar().showMessage(f"رنگ قلم: {color}")
-
-    def choose_paint_color(self):
-        color = QColorDialog.getColor(parent=self, title="انتخاب رنگ قلم")
-        if color.isValid():
-            self.set_paint_color(color.name())
 
     def _build_library_panel(self):
         dock = QDockWidget("کتابخانه اجزای چهره", self)
@@ -245,7 +212,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(".fmp"):
             path += ".fmp"
         try:
-            write_project(path, self.image_path, [], None, {}, [], self.canvas.get_components(), self.canvas.get_paint_strokes())
+            write_project(path, self.image_path, [], None, {}, [], self.canvas.get_components())
             self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
@@ -266,7 +233,7 @@ class MainWindow(QMainWindow):
             suffix = ".jpg" if "JPEG" in selected_filter else ".png"
             path += suffix
         try:
-            save_image(self.image, self.canvas.get_components(), path, paint_strokes=self.canvas.get_paint_strokes())
+            save_image(self.image, self.canvas.get_components(), path)
             self.statusBar().showMessage(f"تصویر نهایی ذخیره شد: {path}")
             QMessageBox.information(self, "FaceMotion", f"تصویر با موفقیت ذخیره شد:\n{path}")
         except (OSError, ValueError, TypeError) as exc:
