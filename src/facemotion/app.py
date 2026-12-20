@@ -97,6 +97,10 @@ class MainWindow(QMainWindow):
         resize_component = QPushButton("اعمال اندازه")
         resize_component.clicked.connect(self.resize_selected_component)
         toolbar.addWidget(resize_component)
+        remove_component = QPushButton("حذف جزء")
+        remove_component.clicked.connect(self.delete_selected_component)
+        toolbar.addWidget(remove_component)
+        self.canvas.scene().selectionChanged.connect(self.sync_component_controls)
 
         toolbar.addSeparator()
         toolbar.addWidget(self._label("مدت (ثانیه)"))
@@ -139,6 +143,28 @@ class MainWindow(QMainWindow):
         if item is not None:
             item.setRotation(angle)
             item.component.rotation = angle
+
+    def sync_component_controls(self):
+        item = self.canvas.selected_component()
+        if item is None:
+            return
+        c = item.component
+        self.component_width.blockSignals(True)
+        self.component_height.blockSignals(True)
+        self.component_rotation.blockSignals(True)
+        self.component_width.setValue(round(c.width))
+        self.component_height.setValue(round(c.height))
+        self.component_rotation.setValue(item.rotation())
+        self.component_width.blockSignals(False)
+        self.component_height.blockSignals(False)
+        self.component_rotation.blockSignals(False)
+
+    def delete_selected_component(self):
+        component_id = self.canvas.remove_selected_component()
+        if component_id is None:
+            return
+        self.timeline.tracks.pop(component_id, None)
+        self.statusBar().showMessage("جزء انتخاب‌شده و فریم‌های کلیدی آن حذف شدند.")
 
     def resize_selected_component(self):
         item = self.canvas.selected_component()
