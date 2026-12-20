@@ -6,6 +6,9 @@ import cv2
 import numpy as np
 
 
+OUTPUT_SIZE = (1000, 1000)
+
+
 def render_frame(
     image: np.ndarray,
     eye_regions: list[tuple[int, int, int, int]],
@@ -16,7 +19,6 @@ def render_frame(
     frame = image.copy()
     height, width = frame.shape[:2]
 
-    # One short blink per normalized cycle; the eyes remain open for most of it.
     cycle = phase % 1.0
     blink = max(0.0, 1.0 - abs(cycle - 0.05) / 0.05)
 
@@ -28,7 +30,6 @@ def render_frame(
         if x1 <= x0 or y1 <= y0 or blink <= 0.01:
             continue
 
-        # Estimate nearby skin tone to avoid painting a fixed-color eyelid.
         sample_top = frame[max(0, y0 - region_height):y0, x0:x1]
         sample_bottom = frame[y1:min(height, y1 + max(1, region_height // 2)), x0:x1]
         samples = [part.reshape(-1, 3) for part in (sample_top, sample_bottom) if part.size]
@@ -42,10 +43,8 @@ def render_frame(
         lid_top = max(y0, center_y - cover_height // 2)
         lid_bottom = min(y1 - 1, center_y + cover_height // 2)
         cv2.rectangle(frame, (x0, lid_top), (x1 - 1, lid_bottom), skin, -1, cv2.LINE_AA)
-        cv2.line(
-            frame, (x0, center_y), (x1 - 1, center_y),
-            (55, 45, 40), max(1, (y1 - y0) // 12), cv2.LINE_AA,
-        )
+        cv2.line(frame, (x0, center_y), (x1 - 1, center_y),
+                 (55, 45, 40), max(1, (y1 - y0) // 12), cv2.LINE_AA)
 
     if mouth_region:
         x, y, region_width, region_height = mouth_region
@@ -58,6 +57,24 @@ def render_frame(
             cv2.ellipse(frame, center, axes, 0, 0, 360, (35, 25, 30), -1, cv2.LINE_AA)
 
     return frame
+
+
+def fit_square(frame: np.ndarray, size: int = 1000) -> np.ndarray:
+    """Fit a frame inside a square canvas without stretching or cropping."""
+    if size < 1:
+        raise ValueError("اندازه خروجی باید مثبت باشد.")
+    height, width = frame.shape[:2]
+    if height < 1 or width < 1:
+        raise ValueError("تصویر ورودی خالی است.")
+    scale = min(size / width, size / height)
+    resized_width = max(1, round(width * scale))
+    resized_height = max(1, round(height * scale))
+    resized = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
+    canvas = np.zeros((size, size, 3), dtype=np.uint8)
+    left = (size - resized_width) // 2
+    top = (size - resized_height) // 2
+    canvas[top:top + resized_height, left:left + resized_width] = resized
+    return canvas
 
 
 def export_wmv(
@@ -74,13 +91,13 @@ def export_wmv(
     if fps < 1:
         raise ValueError("نرخ فریم باید مثبت باشد.")
 
-    height, width = image.shape[:2]
+    width, height = OUTPUT_SIZE
     command = [
         ffmpeg, "-y",
         "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
-        "-an", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-        "-c:v", "wmv2", "-b:v", "3M", "-pix_fmt", "yuv420p",
+        "-an", "-c:v", "wmv2", "-b:v", "3M", "-pix_fmt", "yuv420p",
+        "-vf", "scale=1000:1000",
         output_path,
     ]
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -89,7 +106,7 @@ def export_wmv(
         frame_count = max(1, int(round(duration * fps)))
         for index in range(frame_count):
             frame = render_frame(image, eyes, mouth, index / frame_count)
-            process.stdin.write(frame.tobytes())
+            process.stdin.write(fit_square(frame).tobytes())
         process.stdin.close()
         assert process.stderr is not None
         error = process.stderr.read().decode("utf-8", errors="replace")
