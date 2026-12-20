@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import subprocess
+import math
 from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import QImage, QPainter, QPen, QBrush, QColor
 
@@ -54,7 +55,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
 
     if mouth_region:
         x,y,w,h=mouth_region
-        openness=0.10+0.42*(0.5-0.5*__import__("math").cos(phase*2.0*__import__("math").pi))
+        openness=0.10+0.42*(0.5-0.5*math.cos(phase*2.0*math.pi))
         if isinstance(values.get("mouth_open"),(int,float)):
             openness=0.04+0.55*max(0.0,min(1.0,float(values["mouth_open"])))
         painter.setPen(Qt.PenStyle.NoPen)
@@ -91,7 +92,7 @@ def export_wmv(image: QImage, eyes, mouth, output_path: str, duration: float=4.0
         for index in range(count):
             values=timeline.evaluate(index).get("face",{}) if timeline is not None else None
             frame=fit_square(render_frame(image,eyes,mouth,index/count,values,brow_regions))
-            process.stdin.write(frame.bits().tobytes(frame.sizeInBytes()))
+            process.stdin.write(frame.bits().tobytes())
         process.stdin.close()
         assert process.stderr is not None
         error=process.stderr.read().decode("utf-8",errors="replace")
