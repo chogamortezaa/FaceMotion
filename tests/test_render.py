@@ -61,3 +61,30 @@ def test_brow_expression_renders_differently():
     normal = render_frame(source, [], None, 0.3, {"brow_expression": "normal"}, brow)
     angry = render_frame(source, [], None, 0.3, {"brow_expression": "angry"}, brow)
     assert any(normal.pixelColor(x, y) != angry.pixelColor(x, y) for y in range(15, 25) for x in range(20, 70))
+
+
+def test_vector_components_are_included_in_rendered_frame():
+    source = image(180, 120, QColor(210, 210, 210))
+    component = {
+        "id": "eye-left", "kind": "eye", "preset": "anime",
+        "x": 35, "y": 30, "width": 70, "height": 45,
+        "rotation": 0, "color": "#292323",
+    }
+    result = render_frame(source, [], None, 0.2, {}, [], [component])
+    assert any(result.pixelColor(x, y) != source.pixelColor(x, y)
+               for y in range(25, 80) for x in range(30, 110))
+
+
+def test_component_transform_keyframes_affect_rendered_position():
+    source = image(180, 120, QColor(210, 210, 210))
+    component = {
+        "id": "mouth-1", "kind": "mouth", "preset": "open",
+        "x": 10, "y": 30, "width": 50, "height": 35,
+        "rotation": 0, "color": "#292323",
+    }
+    timeline = {"mouth-1": {"x": [{"frame": 0, "value": 10, "interpolation": "linear"},
+                                    {"frame": 10, "value": 100, "interpolation": "linear"}]}}
+    from facemotion.animation import AnimationTimeline
+    values = AnimationTimeline.from_dict(timeline).evaluate(10)
+    result = render_frame(source, [], None, 0.2, values, [], [component])
+    assert result.pixelColor(120, 45) != source.pixelColor(120, 45)
