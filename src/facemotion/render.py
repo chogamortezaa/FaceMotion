@@ -19,7 +19,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
     cycle = phase % 1.0
     blink = max(0.0, 1.0 - abs(cycle - 0.05) / 0.05)
     if isinstance(face_values.get("blink"), (int, float)):
-        blink = max(0.0, min(1.0, float(values["blink"])))
+        blink = max(0.0, min(1.0, float(face_values["blink"])))
 
     for x, y, w, h in eye_regions:
         rect = QRectF(x, y, w, h)
@@ -58,7 +58,7 @@ def render_frame(image: QImage, eye_regions, mouth_region, phase: float,
         x,y,w,h=mouth_region
         openness=0.10+0.42*(0.5-0.5*math.cos(phase*2.0*math.pi))
         if isinstance(face_values.get("mouth_open"),(int,float)):
-            openness=0.04+0.55*max(0.0,min(1.0,float(values["mouth_open"])))
+            openness=0.04+0.55*max(0.0,min(1.0,float(face_values["mouth_open"])))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(35,25,30))
         painter.drawEllipse(QRectF(x,y+h*(1-openness)/2,w,h*openness))
