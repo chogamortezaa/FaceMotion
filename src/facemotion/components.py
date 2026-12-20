@@ -4,15 +4,20 @@ from dataclasses import asdict, dataclass
 from uuid import uuid4
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QBrush, QLinearGradient, QRadialGradient
 from PySide6.QtWidgets import QGraphicsItem
 
 KINDS = {"eye", "brow", "mouth"}
 PRESETS = {
-    "eye": ("classic", "round", "anime"),
-    "brow": ("soft", "thick", "angry", "sad"),
-    "mouth": ("smile", "open", "laugh"),
+    "eye": tuple(f"eye_{i:02d}" for i in range(1, 21)),
+    "brow": tuple(f"brow_{i:02d}" for i in range(1, 21)),
+    "mouth": tuple(f"mouth_{i:02d}" for i in range(1, 21)),
 }
+PRESET_LABELS = {
+    kind: {f"{kind}_{i:02d}": f"{label} {i:02d}" for i in range(1, 21)}
+    for kind, label in (("eye", "چشم"), ("brow", "ابرو"), ("mouth", "دهان"))
+}
+
 
 @dataclass
 class GraphicComponent:
@@ -31,7 +36,6 @@ class GraphicComponent:
             raise ValueError("نوع یا الگوی جزء گرافیکی معتبر نیست.")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("ابعاد جزء باید مثبت باشند.")
-        QColor(self.color)
         if not QColor(self.color).isValid():
             raise ValueError("رنگ جزء معتبر نیست.")
         if not self.id:
@@ -52,11 +56,10 @@ class GraphicComponent:
 
 
 class ComponentItem(QGraphicsItem):
-    """Editable vector face part; position and rotation are scene transforms."""
+    """Detailed, editable semi-realistic vector facial asset."""
     def __init__(self, component: GraphicComponent):
         super().__init__()
         self.component = component
-        self.animation = {}
         self.setPos(component.x, component.y)
         self.setRotation(component.rotation)
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable |
@@ -67,71 +70,92 @@ class ComponentItem(QGraphicsItem):
     def boundingRect(self):
         return QRectF(0, 0, self.component.width, self.component.height)
 
+    def _gradient(self, rect, top, bottom):
+        g = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        g.setColorAt(0, QColor(top)); g.setColorAt(1, QColor(bottom))
+        return QBrush(g)
+
+    def _eye(self, p, w, h, n, ink):
+        # Almond shape with layered sclera, iris, pupil, reflections and lash detail.
+        left, right = w*.035, w*.965
+        shape = QPainterPath()
+        shape.moveTo(left, h*.52)
+        shape.cubicTo(w*.22, h*(-.10 if n%4==0 else .04), w*.76, h*(-.10 if n%4==0 else .04), right, h*.48)
+        shape.cubicTo(w*.77, h*1.08, w*.23, h*1.08, left, h*.52)
+        p.setPen(QPen(QColor("#4b3029"), max(1.2,h*.045), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.setBrush(self._gradient(QRectF(0,0,w,h), "#ffffff", "#d9d2cc")); p.drawPath(shape)
+        p.save(); p.setClipPath(shape)
+        iris_colors = ["#6e9a9b","#806044","#527c55","#557da8","#9a704c"]
+        iris = QColor(iris_colors[(n-1)%len(iris_colors)])
+        cx = w*(.48 + ((n%5)-2)*.025); cy=h*(.52 + ((n%3)-1)*.025)
+        radius=h*(.30 if n%4 else .34)
+        rg=QRadialGradient(QRectF(cx-radius,cy-radius,2*radius,2*radius).center(),radius)
+        rg.setColorAt(0,QColor("#d4b28b")); rg.setColorAt(.32,iris.lighter(130)); rg.setColorAt(.72,iris); rg.setColorAt(1,iris.darker(190))
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QBrush(rg)); p.drawEllipse(QRectF(cx-radius,cy-radius,2*radius,2*radius))
+        p.setBrush(QColor("#17191c")); p.drawEllipse(QRectF(cx-radius*.49,cy-radius*.49,radius*.98,radius*.98))
+        p.setBrush(QColor(255,255,255,235)); p.drawEllipse(QRectF(cx-radius*.42,cy-radius*.63,radius*.30,radius*.30))
+        p.setBrush(QColor(255,255,255,150)); p.drawEllipse(QRectF(cx+radius*.22,cy+radius*.18,radius*.14,radius*.14))
+        p.setPen(QPen(QColor("#6b5149"),max(1,h*.018))); p.setBrush(Qt.BrushStyle.NoBrush)
+        for k in range(7):
+            xx=w*(.16+k*.115)
+            p.drawLine(QRectF(xx,h*.12,0,h*.10).topLeft(),QRectF(xx,h*.12,0,h*.10).bottomLeft())
+        p.restore()
+        # Upper lid and fine crease.
+        lid=QPainterPath(); lid.moveTo(left,h*.51); lid.cubicTo(w*.25,h*.02,w*.75,h*.02,right,h*.48)
+        p.setPen(QPen(QColor("#38241f"),max(1.4,h*.05),Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap)); p.drawPath(lid)
+        crease=QPainterPath(); crease.moveTo(w*.15,h*.25); crease.quadTo(w*.5,-h*.13,w*.85,h*.24)
+        p.setPen(QPen(QColor(125,83,75,105),max(1,h*.018))); p.drawPath(crease)
+        if n%3==0:
+            for k in range(3):
+                x=w*(.72+k*.07); lash=QPainterPath(); lash.moveTo(x,h*.18); lash.lineTo(x+w*.025,h*.02)
+                p.setPen(QPen(QColor("#38241f"),max(1,h*.025))); p.drawPath(lash)
+
+    def _brow(self, p, w, h, n, color):
+        path=QPainterPath()
+        path.moveTo(w*.035,h*.78)
+        peak = .10 + (n%5)*.045
+        path.cubicTo(w*.28,h*peak,w*.66,h*(peak+.03),w*.965,h*.68)
+        path.cubicTo(w*.72,h*.52,w*.28,h*.58,w*.035,h*.78)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(self._gradient(QRectF(0,0,w,h),QColor(color).lighter(145),QColor(color).darker(145)))
+        p.drawPath(path)
+        # Fine hair strokes give a feathered, non-monoline finish.
+        for k in range(9):
+            x=w*(.10+k*.095); y=h*(.69-(.45-abs(k-4)*.08)*(0.35+(n%4)*.08))
+            hair=QPainterPath(); hair.moveTo(x,y); hair.quadTo(x+w*.025,y-h*.20,x+w*.055,y-h*.30)
+            p.setPen(QPen(QColor(color).darker(125),max(.55,h*.018),Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap)); p.drawPath(hair)
+
+    def _mouth(self, p, w, h, n, ink):
+        # Distinct lip silhouettes, shaded lip body, dark oral cavity and teeth.
+        top = .30 + (n%5)*.025
+        path=QPainterPath(); path.moveTo(w*.04,h*.48)
+        path.cubicTo(w*.22,h*top,w*.34,h*(.12+(n%3)*.035),w*.50,h*.35)
+        path.cubicTo(w*.66,h*(.12+(n%3)*.035),w*.78,h*top,w*.96,h*.48)
+        path.cubicTo(w*.74,h*.84,w*.27,h*.88,w*.04,h*.48)
+        p.setPen(QPen(QColor("#6f2934"),max(1.2,h*.025)))
+        p.setBrush(self._gradient(QRectF(0,h*.15,w,h*.75),"#d87982","#8d3546")); p.drawPath(path)
+        inner=QPainterPath(); inner.moveTo(w*.10,h*.49)
+        inner.cubicTo(w*.30,h*.40,w*.70,h*.40,w*.90,h*.49)
+        inner.cubicTo(w*.72,h*.70,w*.28,h*.72,w*.10,h*.49)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#451923")); p.drawPath(inner)
+        if n%4 != 0:
+            teeth=QPainterPath(); teeth.moveTo(w*.20,h*.48)
+            teeth.quadTo(w*.50,h*.40,w*.80,h*.48); teeth.lineTo(w*.76,h*.56)
+            teeth.quadTo(w*.50,h*.60,w*.24,h*.56); teeth.closeSubpath()
+            p.setBrush(QColor("#fff4e8")); p.drawPath(teeth)
+        # Lower-lip highlight
+        p.setPen(QPen(QColor(255,205,202,165),max(1,h*.025),Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap))
+        p.drawArc(QRectF(w*.28,h*.57,w*.44,h*.19),205*16,130*16)
+
     def paint(self, painter, option, widget=None):
-        c = self.component
-        w, h = c.width, c.height
-        anim = self.animation
-        if c.kind == "eye":
-            blink = max(0.0, min(1.0, float(anim.get("blink", 0.0))))
-            h = max(2.0, h * (1.0 - 0.88 * blink))
-        if c.kind == "mouth":
-            openness = max(0.0, min(1.0, float(anim.get("mouth_open", 1.0))))
-            h = max(2.0, h * (0.18 + 0.82 * openness))
+        c=self.component; w,h=c.width,c.height; n=int(c.preset.rsplit("_",1)[1])
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        ink = QColor(c.color)
-        painter.setPen(QPen(ink, max(2, h * .055), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         painter.save()
-        painter.translate(0, (c.height - h) / 2)
-        if c.kind == "eye":
-            painter.setBrush(QBrush(QColor("#fffdf8")))
-            if c.preset == "round":
-                painter.drawEllipse(QRectF(w*.08, h*.08, w*.84, h*.84))
-            else:
-                p = QPainterPath()
-                p.moveTo(w*.04, h*.5); p.quadTo(w*.5, -h*.08, w*.96, h*.5)
-                p.quadTo(w*.5, h*1.08, w*.04, h*.5)
-                painter.drawPath(p)
-            if blink < 0.78:
-                iris = QColor("#62a6c8") if c.preset == "anime" else QColor("#79563c")
-                painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(iris)
-                r = h*(.23 if c.preset == "anime" else .19)
-                iris_x = max(-1.0, min(1.0, float(anim.get("iris_x", 0.0))))
-                iris_y = max(-1.0, min(1.0, float(anim.get("iris_y", 0.0))))
-                cx, cy = w*.5 + iris_x*w*.22, h*.5 + iris_y*h*.18
-                painter.drawEllipse(QRectF(cx-r, cy-r, 2*r, 2*r))
-                painter.setBrush(QColor("#17191c")); painter.drawEllipse(QRectF(cx-r*.48,cy-r*.48,r*.96,r*.96))
-                painter.setBrush(QColor("white")); painter.drawEllipse(QRectF(cx-r*.55,cy-r*.7,r*.35,r*.35))
-        elif c.kind == "brow":
-            p = QPainterPath()
-            expression = anim.get("brow_expression", c.preset)
-            if expression == "angry":
-                p.moveTo(w*.05,h*.8); p.quadTo(w*.5,h*.05,w*.96,h*.2)
-            elif expression == "sad":
-                p.moveTo(w*.05,h*.2); p.quadTo(w*.5,h*.95,w*.96,h*.8)
-            elif c.preset == "thick":
-                p.moveTo(w*.04,h*.65); p.quadTo(w*.5,-h*.15,w*.96,h*.55)
-            else:
-                p.moveTo(w*.04,h*.65); p.quadTo(w*.5,h*.05,w*.96,h*.65)
-            painter.drawPath(p)
-        else:
-            if "mouth_open" in anim or c.preset in {"open", "laugh"}:
-                painter.setPen(QPen(ink, max(1.5, h * .035)))
-                painter.setBrush(QColor("#5a1722"))
-                painter.drawEllipse(QRectF(w*.10, h*.08, w*.80, h*.84))
-                if h > 12:
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.setBrush(QColor("#fff4e8"))
-                    painter.drawRoundedRect(QRectF(w*.22, h*.10, w*.56, h*.22), h*.07, h*.07)
-                if h > 28:
-                    painter.setBrush(QColor("#d95d78"))
-                    painter.drawEllipse(QRectF(w*.34, h*.60, w*.32, h*.23))
-            else:
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                p = QPainterPath()
-                p.moveTo(w*.08,h*.25); p.quadTo(w*.5,h*.95,w*.92,h*.25)
-                painter.drawPath(p)
+        if c.kind=="eye": self._eye(painter,w,h,n,c.color)
+        elif c.kind=="brow": self._brow(painter,w,h,n,c.color)
+        else: self._mouth(painter,w,h,n,c.color)
         painter.restore()
         if self.isSelected():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor("#35c9a5"), 1.5, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor("#35c9a5"),1.2,Qt.PenStyle.DashLine))
             painter.drawRect(self.boundingRect())
