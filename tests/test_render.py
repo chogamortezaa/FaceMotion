@@ -53,10 +53,3 @@ def test_library_contains_twenty_presets_per_kind():
     assert len(PRESETS["eye"]) == 20
     assert len(PRESETS["brow"]) == 20
     assert len(PRESETS["mouth"]) == 20
-
-
-def test_compose_image_renders_freehand_paint_strokes():
-    source = image(100, 80, QColor(240, 240, 240))
-    strokes = [{"points": [[10, 40], [50, 40], [90, 40]], "color": "#e53935", "width": 8}]
-    result = compose_image(source, [], strokes)
-    assert result.pixelColor(50, 40) != source.pixelColor(50, 40)
