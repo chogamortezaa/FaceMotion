@@ -235,7 +235,7 @@ class MainWindow(QMainWindow):
         try:
             save_image(self.image, self.canvas.get_components(), path)
             self.statusBar().showMessage(f"تصویر نهایی ذخیره شد: {path}")
-            QMessageBox.information(self, "FaceMotion", f"تصویر با موفقیت ذخیره شد:\\n{path}")
+            QMessageBox.information(self, "FaceMotion", f"تصویر با موفقیت ذخیره شد:\n{path}")
         except (OSError, ValueError, TypeError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره تصویر", str(exc))
 
