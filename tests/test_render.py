@@ -2,7 +2,9 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import pytest
 from PySide6.QtGui import QImage, QColor
+from PySide6.QtWidgets import QApplication
 
 from facemotion.render import compose_image, save_image
 from facemotion.components import GraphicComponent
