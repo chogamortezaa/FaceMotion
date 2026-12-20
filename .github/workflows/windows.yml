@@ -17,7 +17,7 @@ jobs:
       - name: Run automated tests
         run: pytest -v
       - name: Build Windows desktop application
-        run: pyinstaller --noconfirm --clean --windowed --name FaceMotion --paths src --collect-all cv2 src/facemotion/__main__.py
+        run: pyinstaller --noconfirm --clean --windowed --name FaceMotion --paths src --collect-all cv2 run_facemotion.py
       - name: Create portable archive
         shell: pwsh
         run: Compress-Archive -Path dist/FaceMotion/* -DestinationPath FaceMotion-Windows-x64.zip
