@@ -54,7 +54,7 @@ class FaceCanvas(QGraphicsView):
 
     def add_component(self, component):
         item = ComponentItem(component)
-        item.setZValue(5)
+        item.setZValue(5 + len(self.component_items))
         self.scene().addItem(item)
         self.component_items.append(item)
         item.setSelected(True)
@@ -68,7 +68,7 @@ class FaceCanvas(QGraphicsView):
 
     def get_components(self):
         result = []
-        for item in self.component_items:
+        for item in sorted(self.component_items, key=lambda part: part.zValue()):
             c = item.component
             c.x, c.y = item.pos().x(), item.pos().y()
             c.rotation = item.rotation()
