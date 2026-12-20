@@ -282,20 +282,46 @@ class MainWindow(QMainWindow):
     def add_timeline_keyframe(self):
         prop = self.timeline_property.currentData()
         value = self.timeline_value.value()
-        if prop in {"brow_expression", "component_brow_expression"}:
-            value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
+        frame_number = self.timeline_frame.value()
+        transform_props = {
+            "component_x": "x", "component_y": "y",
+            "component_width": "width", "component_height": "height",
+            "component_rotation": "rotation",
+        }
         if prop.startswith("component_"):
             item = self.canvas.selected_component()
             if item is None:
-                QMessageBox.information(self, "FaceMotion", "برای ثبت فریم جزء، ابتدا آن را روی تصویر انتخاب کنید.")
+                QMessageBox.information(self, "FaceMotion", "برای ثبت فریم جزء، ابتدا چشم، ابرو یا دهان کارتونی را انتخاب کنید.")
                 return
             component_prop = prop.removeprefix("component_")
-            self.timeline.set_keyframe(item.component.id, component_prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
+            # For transforms, record the actual on-canvas state. Move with the mouse
+            # or use the size/rotation controls, then press the keyframe button.
+            if prop in transform_props:
+                component = item.component
+                current = {
+                    "x": item.pos().x(), "y": item.pos().y(),
+                    "width": component.width, "height": component.height,
+                    "rotation": item.rotation(),
+                }
+                value = current[transform_props[prop]]
+                self.timeline_value.setValue(float(value))
+            elif prop == "component_brow_expression":
+                value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
+            self.timeline.set_keyframe(item.component.id, component_prop, frame_number, value, self.timeline_interpolation.currentData())
         else:
-            self.timeline.set_keyframe("face", prop, self.timeline_frame.value(), value, self.timeline_interpolation.currentData())
+            if prop == "brow_expression":
+                value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
+            self.timeline.set_keyframe("face", prop, frame_number, value, self.timeline_interpolation.currentData())
         count = sum(len(track.keyframes) for props in self.timeline.tracks.values() for track in props.values())
-        self.timeline_info.setText(f"{count} فریم کلیدی ثبت شده است.")
-        self.statusBar().showMessage("فریم کلیدی ثبت شد؛ پروژه را ذخیره کنید.")
+        details = []
+        for component_id, properties in self.timeline.tracks.items():
+            for property_name, track in properties.items():
+                details.append(f"{component_id[:6]} / {property_name}: {len(track.keyframes)}")
+        self.timeline_info.setText(
+            f"{count} فریم کلیدی ثبت شده است.\n" + "\n".join(details[-8:])
+        )
+        self.show_timeline_frame()
+        self.statusBar().showMessage(f"فریم {frame_number} برای {prop} ثبت شد؛ برای حرکت، جزء را در فریم دیگری تغییر دهید و دوباره ثبت کنید.")
 
     @staticmethod
     def _label(text):
