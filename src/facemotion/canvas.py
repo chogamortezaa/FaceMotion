@@ -87,6 +87,20 @@ class FaceCanvas(QGraphicsView):
         self.component_items.remove(item)
         return component_id
 
+    def move_selected_layer(self, direction: int):
+        item = self.selected_component()
+        if item is None or direction not in {-1, 1}:
+            return
+        ordered = sorted(self.component_items, key=lambda part: part.zValue())
+        index = ordered.index(item)
+        target = max(0, min(len(ordered) - 1, index + direction))
+        if target == index:
+            return
+        ordered.pop(index)
+        ordered.insert(target, item)
+        for depth, part in enumerate(ordered, start=5):
+            part.setZValue(depth)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if not self.sceneRect().isEmpty(): self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
