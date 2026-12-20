@@ -1,11 +1,21 @@
 from __future__ import annotations
+
 import sys
+from pathlib import Path
+
 import cv2
-from PySide6.QtWidgets import QApplication, QMainWindow, QFileDialog, QToolBar, QComboBox, QMessageBox
-from PySide6.QtGui import QAction, QPixmap, QImage
+import numpy as np
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction, QImage, QPixmap
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QFileDialog, QMainWindow, QMessageBox,
+    QSpinBox, QToolBar,
+)
+
 from .canvas import FaceCanvas
-from .render import render_frame, export_wmv
+from .project import load_project, save_project as write_project
+from .render import export_wmv, render_frame
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -15,49 +25,158 @@ class MainWindow(QMainWindow):
         self.canvas = FaceCanvas()
         self.canvas.region_created.connect(self.add_region)
         self.setCentralWidget(self.canvas)
-        self.image = None
-        self.eye_regions = []
-        self.mouth_region = None
+
+        self.image: np.ndarray | None = None
+        self.image_path: Path | None = None
+        self.eye_regions: list[tuple[int, int, int, int]] = []
+        self.mouth_region: tuple[int, int, int, int] | None = None
         self.preview_timer = QTimer(self)
         self.preview_timer.timeout.connect(self.preview_step)
         self.preview_index = 0
+
         toolbar = QToolBar("Main")
+        toolbar.setMovable(False)
         self.addToolBar(toolbar)
-        for label, callback in [("باز کردن تصویر", self.open_image), ("پیش‌نمایش", self.toggle_preview), ("خروجی WMV", self.export_video)]:
+        actions = [
+            ("باز کردن تصویر", self.open_image),
+            ("باز کردن پروژه", self.open_project),
+            ("ذخیره پروژه", self.save_project),
+            ("پاک‌کردن ناحیه‌ها", self.clear_regions),
+            ("پیش‌نمایش", self.toggle_preview),
+            ("خروجی WMV", self.export_video),
+        ]
+        for label, callback in actions:
             action = QAction(label, self)
-            action.triggered.connect(callback)
+            action.triggered.connect(lambda checked=False, fn=callback: fn())
             toolbar.addAction(action)
+
         self.region_mode = QComboBox()
         self.region_mode.addItem("انتخاب چشم", "eye")
         self.region_mode.addItem("انتخاب دهان", "mouth")
-        self.region_mode.currentIndexChanged.connect(lambda: setattr(self.canvas, "mode", self.region_mode.currentData()))
+        self.region_mode.currentIndexChanged.connect(
+            lambda: setattr(self.canvas, "mode", self.region_mode.currentData())
+        )
         toolbar.addWidget(self.region_mode)
-        self.statusBar().showMessage("تصویر را باز کنید و محدوده چشم و دهان را با ماوس مشخص کنید.")
 
-    def open_image(self):
-        path, _ = QFileDialog.getOpenFileName(self, "انتخاب تصویر چهره", "", "Images (*.png *.jpg *.jpeg *.bmp *.webp)")
-        if not path: return
-        image = cv2.imread(path)
+        toolbar.addSeparator()
+        toolbar.addWidget(self._label("مدت (ثانیه)"))
+        self.duration = QSpinBox()
+        self.duration.setRange(1, 30)
+        self.duration.setValue(4)
+        toolbar.addWidget(self.duration)
+        toolbar.addWidget(self._label("فریم/ثانیه"))
+        self.fps = QSpinBox()
+        self.fps.setRange(12, 60)
+        self.fps.setValue(24)
+        toolbar.addWidget(self.fps)
+
+        self.statusBar().showMessage(
+            "تصویر را باز کنید؛ سپس با ماوس محدوده چشم و دهان را مشخص کنید."
+        )
+
+    @staticmethod
+    def _label(text):
+        from PySide6.QtWidgets import QLabel
+        return QLabel(f"  {text}  ")
+
+    @staticmethod
+    def _read_image(path: str | Path):
+        # imdecode/fromfile also supports non-ASCII Windows paths.
+        data = np.fromfile(str(path), dtype=np.uint8)
+        return cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+    def _set_image(self, path: str | Path) -> bool:
+        image = self._read_image(path)
         if image is None:
             QMessageBox.warning(self, "FaceMotion", "خواندن تصویر ناموفق بود.")
-            return
+            return False
+        pixmap = QPixmap(str(path))
+        if pixmap.isNull():
+            QMessageBox.warning(self, "FaceMotion", "قالب تصویر پشتیبانی نمی‌شود.")
+            return False
         self.preview_timer.stop()
         self.image = image
-        self.eye_regions, self.mouth_region = [], None
-        self.canvas.set_image(QPixmap(path))
-        self.statusBar().showMessage(f"تصویر بارگذاری شد: {path}")
+        self.image_path = Path(path).resolve()
+        self.eye_regions = []
+        self.mouth_region = None
+        self.canvas.set_image(pixmap)
+        self.statusBar().showMessage(f"تصویر بارگذاری شد: {self.image_path}")
+        return True
+
+    def open_image(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب تصویر چهره", "",
+            "Images (*.png *.jpg *.jpeg *.bmp *.webp)"
+        )
+        if path:
+            self._set_image(path)
 
     def add_region(self, kind, rect):
-        if self.image is None: return
-        sx = self.image.shape[1] / max(1, self.canvas.pixmap_item.pixmap().width())
-        sy = self.image.shape[0] / max(1, self.canvas.pixmap_item.pixmap().height())
-        region = (int(rect.x()*sx), int(rect.y()*sy), int(rect.width()*sx), int(rect.height()*sy))
+        if self.image is None:
+            return
+        # Scene coordinates are image-pixel coordinates; fitInView only changes
+        # the view transform, not the graphics scene geometry.
+        x = max(0, int(rect.x()))
+        y = max(0, int(rect.y()))
+        width = min(int(rect.width()), self.image.shape[1] - x)
+        height = min(int(rect.height()), self.image.shape[0] - y)
+        if width <= 0 or height <= 0:
+            return
+        region = (x, y, width, height)
         if kind == "eye":
             self.eye_regions.append(region)
-            self.statusBar().showMessage(f"محدوده چشم ثبت شد ({len(self.eye_regions)}).")
+            self.statusBar().showMessage(
+                f"محدوده چشم ثبت شد ({len(self.eye_regions)})."
+            )
         else:
             self.mouth_region = region
             self.statusBar().showMessage("محدوده دهان ثبت شد.")
+
+    def clear_regions(self):
+        if self.image is None:
+            return
+        self.preview_timer.stop()
+        self.eye_regions.clear()
+        self.mouth_region = None
+        self.canvas.set_image(self._pixmap(self.image))
+        self.statusBar().showMessage("همه محدوده‌ها پاک شدند.")
+
+    def save_project(self):
+        if self.image is None or self.image_path is None:
+            QMessageBox.information(self, "FaceMotion", "ابتدا یک تصویر باز کنید.")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "ذخیره پروژه FaceMotion", "FaceMotionProject.fmp",
+            "FaceMotion Project (*.fmp)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".fmp"):
+            path += ".fmp"
+        try:
+            write_project(path, self.image_path, self.eye_regions, self.mouth_region)
+            self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
+        except (OSError, ValueError) as exc:
+            QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
+
+    def open_project(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "بازکردن پروژه FaceMotion", "", "FaceMotion Project (*.fmp *.json)"
+        )
+        if not path:
+            return
+        try:
+            project = load_project(path)
+            image_path = project["image_path"]
+            if not image_path.is_file():
+                raise FileNotFoundError(f"تصویر اصلی پیدا نشد: {image_path}")
+            if not self._set_image(image_path):
+                return
+            self.eye_regions = project["eye_regions"]
+            self.mouth_region = project["mouth_region"]
+            self.statusBar().showMessage(f"پروژه باز شد: {path}")
+        except (OSError, ValueError, TypeError) as exc:
+            QMessageBox.critical(self, "خطا در بازکردن پروژه", str(exc))
 
     def toggle_preview(self):
         if self.image is None:
@@ -68,10 +187,17 @@ class MainWindow(QMainWindow):
             self.canvas.set_image(self._pixmap(self.image))
         else:
             self.preview_index = 0
-            self.preview_timer.start(80)
+            self.preview_timer.start(max(1, round(1000 / self.fps.value())))
 
     def preview_step(self):
-        frame = render_frame(self.image, self.eye_regions, self.mouth_region, self.preview_index/50.0)
+        if self.image is None:
+            self.preview_timer.stop()
+            return
+        cycle_frames = max(1, self.duration.value() * self.fps.value())
+        frame = render_frame(
+            self.image, self.eye_regions, self.mouth_region,
+            (self.preview_index % cycle_frames) / cycle_frames,
+        )
         self.preview_index += 1
         self.canvas.set_image(self._pixmap(frame))
 
@@ -79,29 +205,45 @@ class MainWindow(QMainWindow):
     def _pixmap(frame):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         h, w = rgb.shape[:2]
-        return QPixmap.fromImage(QImage(rgb.data, w, h, 3*w, QImage.Format.Format_RGB888).copy())
+        return QPixmap.fromImage(
+            QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
+        )
 
     def export_video(self):
         if self.image is None:
             QMessageBox.information(self, "FaceMotion", "ابتدا یک تصویر باز کنید.")
             return
         if not self.eye_regions and self.mouth_region is None:
-            QMessageBox.information(self, "FaceMotion", "ابتدا محدوده چشم یا دهان را مشخص کنید.")
+            QMessageBox.information(
+                self, "FaceMotion", "ابتدا محدوده چشم یا دهان را مشخص کنید."
+            )
             return
-        path, _ = QFileDialog.getSaveFileName(self, "ذخیره ویدئوی WMV", "animation.wmv", "Windows Media Video (*.wmv)")
-        if not path: return
-        if not path.lower().endswith(".wmv"): path += ".wmv"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "ذخیره ویدئوی WMV", "animation.wmv",
+            "Windows Media Video (*.wmv)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".wmv"):
+            path += ".wmv"
         try:
             self.preview_timer.stop()
             self.statusBar().showMessage("در حال ساخت ویدئو...")
             QApplication.processEvents()
-            export_wmv(self.image, self.eye_regions, self.mouth_region, path)
+            export_wmv(
+                self.image, self.eye_regions, self.mouth_region, path,
+                duration=float(self.duration.value()), fps=self.fps.value()
+            )
             QMessageBox.information(self, "FaceMotion", f"ویدئو ذخیره شد:\n{path}")
             self.statusBar().showMessage("خروجی WMV آماده است.")
         except FileNotFoundError:
-            QMessageBox.critical(self, "FFmpeg یافت نشد", "برای خروجی WMV باید FFmpeg نصب باشد و مسیر آن در PATH قرار گیرد.")
+            QMessageBox.critical(
+                self, "FFmpeg یافت نشد",
+                "برای خروجی WMV باید FFmpeg نصب باشد و مسیر آن در PATH قرار گیرد."
+            )
         except Exception as exc:
             QMessageBox.critical(self, "خطا در خروجی", str(exc))
+
 
 def main():
     app = QApplication(sys.argv)
