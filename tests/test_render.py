@@ -96,3 +96,35 @@ def test_face_keyframes_still_apply_alongside_component_tracks():
     flat = render_frame(source, eye, None, 0.3, {"blink": 1.0})
     nested = render_frame(source, eye, None, 0.3, {"face": {"blink": 1.0}, "eye-1": {"x": 5}})
     assert flat.pixelColor(40, 35) == nested.pixelColor(40, 35)
+
+
+def _component(kind, preset, ident):
+    return {"id": ident, "kind": kind, "preset": preset, "x": 25, "y": 20,
+            "width": 70, "height": 45, "rotation": 0, "color": "#292323"}
+
+
+def test_cartoon_eye_blink_and_iris_tracks_change_pixels():
+    source = image(130, 90, QColor(210, 210, 210))
+    eye = _component("eye", "anime", "eye-anim")
+    opened = render_frame(source, [], None, 0.3, {"eye-anim": {"blink": 0, "iris_x": -0.8}}, [], [eye])
+    closed = render_frame(source, [], None, 0.3, {"eye-anim": {"blink": 1, "iris_x": 0.8}}, [], [eye])
+    assert any(opened.pixelColor(x, y) != closed.pixelColor(x, y)
+               for y in range(15, 75) for x in range(20, 105))
+
+
+def test_cartoon_mouth_open_track_changes_pixels():
+    source = image(130, 90, QColor(210, 210, 210))
+    mouth = _component("mouth", "open", "mouth-anim")
+    shut = render_frame(source, [], None, 0.3, {"mouth-anim": {"mouth_open": 0}}, [], [mouth])
+    wide = render_frame(source, [], None, 0.3, {"mouth-anim": {"mouth_open": 1}}, [], [mouth])
+    assert any(shut.pixelColor(x, y) != wide.pixelColor(x, y)
+               for y in range(15, 75) for x in range(20, 105))
+
+
+def test_cartoon_brow_expression_track_changes_pixels():
+    source = image(130, 90, QColor(210, 210, 210))
+    brow = _component("brow", "soft", "brow-anim")
+    calm = render_frame(source, [], None, 0.3, {"brow-anim": {"brow_expression": "normal"}}, [], [brow])
+    angry = render_frame(source, [], None, 0.3, {"brow-anim": {"brow_expression": "angry"}}, [], [brow])
+    assert any(calm.pixelColor(x, y) != angry.pixelColor(x, y)
+               for y in range(15, 75) for x in range(20, 105))
