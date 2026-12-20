@@ -52,3 +52,10 @@ def test_invalid_region_dimensions_are_rejected(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="مثبت"):
         load_project(project_file)
+
+
+def test_non_object_project_is_rejected(tmp_path: Path):
+    project_file = tmp_path / "bad.fmp"
+    project_file.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="ساختار"):
+        load_project(project_file)
