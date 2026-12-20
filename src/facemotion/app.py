@@ -3,8 +3,6 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import cv2
-import numpy as np
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QAction, QImage, QPixmap
 from PySide6.QtWidgets import (
@@ -27,7 +25,7 @@ class MainWindow(QMainWindow):
         self.canvas.region_created.connect(self.add_region)
         self.setCentralWidget(self.canvas)
 
-        self.image: np.ndarray | None = None
+        self.image: QImage | None = None
         self.image_path: Path | None = None
         self.eye_regions: list[tuple[int, int, int, int]] = []
         self.mouth_region: tuple[int, int, int, int] | None = None
@@ -133,8 +131,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _read_image(path: str | Path):
-        data = np.fromfile(str(path), dtype=np.uint8)
-        return cv2.imdecode(data, cv2.IMREAD_COLOR)
+        return QImage(str(path))
 
     def _sync_canvas_regions(self):
         regions = [("eye", region) for region in self.eye_regions]
@@ -145,10 +142,10 @@ class MainWindow(QMainWindow):
 
     def _set_image(self, path: str | Path) -> bool:
         image = self._read_image(path)
-        if image is None:
+        if image.isNull():
             QMessageBox.warning(self, "FaceMotion", "خواندن تصویر ناموفق بود.")
             return False
-        pixmap = QPixmap(str(path))
+        pixmap = QPixmap.fromImage(image)
         if pixmap.isNull():
             QMessageBox.warning(self, "FaceMotion", "قالب تصویر پشتیبانی نمی‌شود.")
             return False
@@ -177,8 +174,8 @@ class MainWindow(QMainWindow):
             return
         x = max(0, int(rect.x()))
         y = max(0, int(rect.y()))
-        width = min(int(rect.width()), self.image.shape[1] - x)
-        height = min(int(rect.height()), self.image.shape[0] - y)
+        width = min(int(rect.width()), self.image.width() - x)
+        height = min(int(rect.height()), self.image.height() - y)
         if width <= 0 or height <= 0:
             return
         region = (x, y, width, height)
@@ -273,11 +270,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _pixmap(frame):
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        h, w = rgb.shape[:2]
-        return QPixmap.fromImage(
-            QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888).copy()
-        )
+        return QPixmap.fromImage(frame)
 
     def export_video(self):
         if self.image is None:
