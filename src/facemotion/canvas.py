@@ -14,15 +14,37 @@ class FaceCanvas(QGraphicsView):
         self.mode = "eye"
         self.origin = None
         self.rubber = None
+        self.regions = []
+        self.overlay_items = []
         self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setStyleSheet("background:#20242b;border:0;")
 
     def set_image(self, pixmap: QPixmap):
         self.scene().clear()
+        self.overlay_items = []
         self.pixmap_item = QGraphicsPixmapItem(pixmap)
         self.scene().addItem(self.pixmap_item)
         self.setSceneRect(QRectF(pixmap.rect()))
+        self._draw_regions()
         self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+
+    def set_regions(self, regions):
+        for item in self.overlay_items:
+            if item.scene() is self.scene():
+                self.scene().removeItem(item)
+        self.overlay_items = []
+        self.regions = list(regions)
+        self._draw_regions()
+
+    def _draw_regions(self):
+        for kind, (x, y, width, height) in self.regions:
+            color = QColor("#35c9a5" if kind == "eye" else "#ffb454")
+            item = QGraphicsRectItem(QRectF(x, y, width, height))
+            item.setPen(QPen(color, 2))
+            item.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 35)))
+            item.setZValue(1)
+            self.scene().addItem(item)
+            self.overlay_items.append(item)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -36,6 +58,7 @@ class FaceCanvas(QGraphicsView):
             color = QColor("#35c9a5" if self.mode == "eye" else "#ffb454")
             self.rubber.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
             self.rubber.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 35)))
+            self.rubber.setZValue(2)
             self.scene().addItem(self.rubber)
         super().mousePressEvent(event)
 
