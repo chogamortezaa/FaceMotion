@@ -6,9 +6,12 @@ from facemotion.project import load_project, save_project
 
 
 def test_project_round_trip_uses_relative_image_path(tmp_path: Path):
-    image = tmp_path / "portrait.jpg"
+    project_dir = tmp_path / "work"
+    assets_dir = project_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    image = assets_dir / "portrait.jpg"
     image.write_bytes(b"placeholder")
-    project_file = tmp_path / "work" / "portrait.fmp"
+    project_file = project_dir / "portrait.fmp"
 
     save_project(project_file, image, [(10, 20, 30, 12), (50, 20, 28, 11)], (40, 70, 35, 14))
     loaded = load_project(project_file)
