@@ -100,6 +100,12 @@ class MainWindow(QMainWindow):
         remove_component = QPushButton("حذف جزء")
         remove_component.clicked.connect(self.delete_selected_component)
         toolbar.addWidget(remove_component)
+        front_component = QPushButton("یک لایه جلو")
+        front_component.clicked.connect(lambda: self.canvas.move_selected_layer(1))
+        toolbar.addWidget(front_component)
+        back_component = QPushButton("یک لایه عقب")
+        back_component.clicked.connect(lambda: self.canvas.move_selected_layer(-1))
+        toolbar.addWidget(back_component)
         self.canvas.scene().selectionChanged.connect(self.sync_component_controls)
 
         toolbar.addSeparator()
