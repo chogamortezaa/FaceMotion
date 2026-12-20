@@ -119,6 +119,9 @@ class MainWindow(QMainWindow):
         self.fps.setRange(12, 60)
         self.fps.setValue(24)
         toolbar.addWidget(self.fps)
+        self.duration.valueChanged.connect(self.update_timeline_range)
+        self.fps.valueChanged.connect(self.update_timeline_range)
+        self.update_timeline_range()
 
         self.statusBar().showMessage(
             "تصویر را باز کنید؛ سپس با ماوس محدوده چشم و دهان را مشخص کنید."
@@ -247,6 +250,13 @@ class MainWindow(QMainWindow):
         form.addRow(self.timeline_info)
         dock.setWidget(panel)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+
+    def update_timeline_range(self):
+        if not hasattr(self, "timeline_scrubber"):
+            return
+        maximum = max(0, self.duration.value() * self.fps.value() - 1)
+        self.timeline_frame.setRange(0, maximum)
+        self.timeline_scrubber.setRange(0, maximum)
 
     def show_timeline_frame(self):
         if self.image is None:
