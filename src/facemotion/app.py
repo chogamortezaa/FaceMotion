@@ -180,6 +180,11 @@ class MainWindow(QMainWindow):
         self.timeline_property.addItem("عرض جزء انتخاب‌شده", "component_width")
         self.timeline_property.addItem("ارتفاع جزء انتخاب‌شده", "component_height")
         self.timeline_property.addItem("چرخش جزء انتخاب‌شده", "component_rotation")
+        self.timeline_property.addItem("پلک‌زدن چشم کارتونی", "component_blink")
+        self.timeline_property.addItem("حرکت افقی مردمک کارتونی", "component_iris_x")
+        self.timeline_property.addItem("حرکت عمودی مردمک کارتونی", "component_iris_y")
+        self.timeline_property.addItem("بازشدن دهان کارتونی", "component_mouth_open")
+        self.timeline_property.addItem("حالت ابروی کارتونی", "component_brow_expression")
         form.addRow("ویژگی", self.timeline_property)
         self.timeline_value = QDoubleSpinBox()
         self.timeline_value.setRange(-2000.0, 2000.0)
@@ -207,7 +212,7 @@ class MainWindow(QMainWindow):
     def add_timeline_keyframe(self):
         prop = self.timeline_property.currentData()
         value = self.timeline_value.value()
-        if prop == "brow_expression":
+        if prop in {"brow_expression", "component_brow_expression"}:
             value = "angry" if value > 0.5 else ("sad" if value < -0.5 else "normal")
         if prop.startswith("component_"):
             item = self.canvas.selected_component()
