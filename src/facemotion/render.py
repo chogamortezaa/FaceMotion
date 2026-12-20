@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QImage, QPainter, QPixmap, QPainterPath, QPen, QColor
-from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene, QGraphicsPathItem
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene
 
 from .components import ComponentItem, GraphicComponent
 
 
-def compose_image(background: QImage, components: list[dict] | list[GraphicComponent], paint_strokes: list[dict] | None = None) -> QImage:
+def compose_image(background: QImage, components: list[dict] | list[GraphicComponent]) -> QImage:
     """Compose vector face parts over an unchanged copy of the static background."""
     if background.isNull():
         raise ValueError("تصویر پس‌زمینه خالی است.")
@@ -22,18 +22,6 @@ def compose_image(background: QImage, components: list[dict] | list[GraphicCompo
     for entry in components:
         component = entry if isinstance(entry, GraphicComponent) else GraphicComponent.from_dict(entry)
         scene.addItem(ComponentItem(component))
-    for stroke in paint_strokes or []:
-        points = stroke.get("points", [])
-        if not points:
-            continue
-        path = QPainterPath()
-        path.moveTo(float(points[0][0]), float(points[0][1]))
-        for x, y in points[1:]:
-            path.lineTo(float(x), float(y))
-        item = QGraphicsPathItem(path)
-        item.setPen(QPen(QColor(stroke.get("color", "#e53935")), max(1, int(stroke.get("width", 5))), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        item.setZValue(10000 + len(points))
-        scene.addItem(item)
     painter = QPainter(output)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
@@ -44,8 +32,8 @@ def compose_image(background: QImage, components: list[dict] | list[GraphicCompo
 
 
 def save_image(background: QImage, components: list[dict] | list[GraphicComponent],
-               path: str | Path, quality: int = 95, paint_strokes: list[dict] | None = None) -> None:
+               path: str | Path, quality: int = 95) -> None:
     target = Path(path)
-    image = compose_image(background, components, paint_strokes)
+    image = compose_image(background, components)
     if not image.save(str(target), quality=quality):
         raise OSError(f"ذخیره تصویر ناموفق بود: {target}")
