@@ -13,7 +13,8 @@ PRESETS = {
     "brow": tuple(f"brow_{i:02d}" for i in range(1, 21)),
     "mouth": tuple(f"mouth_{i:02d}" for i in range(1, 21)),
 }
-LEGACY_PRESETS = {"eye": {"classic": 1, "round": 2, "anime": 3}, "brow": {"soft": 1, "thick": 2, "angry": 3, "sad": 4}, "mouth": {"smile": 1, "open": 2, "laugh": 3}}\nPRESET_LABELS = {
+LEGACY_PRESETS = {"eye": {"classic": 1, "round": 2, "anime": 3}, "brow": {"soft": 1, "thick": 2, "angry": 3, "sad": 4}, "mouth": {"smile": 1, "open": 2, "laugh": 3}}
+PRESET_LABELS = {
     kind: {f"{kind}_{i:02d}": f"{label} {i:02d}" for i in range(1, 21)}
     for kind, label in (("eye", "چشم"), ("brow", "ابرو"), ("mouth", "دهان"))
 }
