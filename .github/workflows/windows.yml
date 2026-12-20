@@ -15,9 +15,18 @@ jobs:
       - name: Install application and build tools
         run: python -m pip install -e ".[dev]"
       - name: Run automated tests
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: pytest -v
       - name: Build Windows desktop application
-        run: pyinstaller --noconfirm --clean --windowed --name FaceMotion --paths src --collect-all cv2 run_facemotion.py
+        run: pyinstaller --noconfirm --clean --windowed --name FaceMotion --paths src run_facemotion.py
+      - name: Report package size
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist/FaceMotion -Recurse -File
+          "Packaged files: $($files.Count)"
+          "Total MB: $([math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 2))"
+          $files | Sort-Object Length -Descending | Select-Object -First 15 FullName, @{Name="MB";Expression={[math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
       - name: Create portable archive
         shell: pwsh
         run: Compress-Archive -Path dist/FaceMotion/* -DestinationPath FaceMotion-Windows-x64.zip
