@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from .canvas import FaceCanvas
 from .project import load_project, save_project as write_project
 from .components import GraphicComponent, PRESETS, PRESET_LABELS
+from .render import save_image
 
 
 class MainWindow(QMainWindow):
@@ -33,6 +34,7 @@ class MainWindow(QMainWindow):
             ("باز کردن پس‌زمینه", self.open_image),
             ("باز کردن پروژه", self.open_project),
             ("ذخیره پروژه", self.save_project),
+            ("خروجی عکس", self.export_image),
         ):
             action = QAction(label, self)
             action.triggered.connect(lambda checked=False, fn=callback: fn())
@@ -214,6 +216,28 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"پروژه ذخیره شد: {path}")
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "خطا در ذخیره پروژه", str(exc))
+
+
+    def export_image(self):
+        if self.image is None:
+            QMessageBox.information(self, "FaceMotion", "ابتدا تصویر پس‌زمینه را باز کنید.")
+            return
+        path, selected_filter = QFileDialog.getSaveFileName(
+            self, "ذخیره تصویر نهایی", "FaceMotion.png",
+            "PNG Image (*.png);;JPEG Image (*.jpg *.jpeg)"
+        )
+        if not path:
+            return
+        suffix = Path(path).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg"}:
+            suffix = ".jpg" if "JPEG" in selected_filter else ".png"
+            path += suffix
+        try:
+            save_image(self.image, self.canvas.get_components(), path)
+            self.statusBar().showMessage(f"تصویر نهایی ذخیره شد: {path}")
+            QMessageBox.information(self, "FaceMotion", f"تصویر با موفقیت ذخیره شد:\\n{path}")
+        except (OSError, ValueError, TypeError) as exc:
+            QMessageBox.critical(self, "خطا در ذخیره تصویر", str(exc))
 
     def open_project(self):
         path, _ = QFileDialog.getOpenFileName(
