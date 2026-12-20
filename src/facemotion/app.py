@@ -292,7 +292,8 @@ class MainWindow(QMainWindow):
             QApplication.processEvents()
             export_wmv(
                 self.image, self.eye_regions, self.mouth_region, path,
-                duration=float(self.duration.value()), fps=self.fps.value()
+                duration=float(self.duration.value()), fps=self.fps.value(),
+                timeline=self.timeline,
             )
             QMessageBox.information(self, "FaceMotion", f"ویدئو ذخیره شد:\n{path}")
             self.statusBar().showMessage("خروجی WMV آماده است.")

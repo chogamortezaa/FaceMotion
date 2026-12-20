@@ -90,6 +90,7 @@ def export_wmv(
     duration: float = 4.0,
     fps: int = 24,
     ffmpeg: str = "ffmpeg",
+    timeline=None,
 ) -> None:
     if duration <= 0:
         raise ValueError("مدت ویدئو باید بیشتر از صفر باشد.")
@@ -110,7 +111,8 @@ def export_wmv(
         assert process.stdin is not None
         frame_count = max(1, int(round(duration * fps)))
         for index in range(frame_count):
-            frame = render_frame(image, eyes, mouth, index / frame_count)
+            values = timeline.evaluate(index).get("face", {}) if timeline is not None else None
+            frame = render_frame(image, eyes, mouth, index / frame_count, values)
             process.stdin.write(fit_square(frame).tobytes())
         process.stdin.close()
         assert process.stderr is not None

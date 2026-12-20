@@ -25,3 +25,20 @@ def test_blink_is_brief_and_eyes_are_open_most_of_the_cycle():
     open_frame = render_frame(image, eye, None, 0.35)
     assert not np.array_equal(closed, image)
     assert np.array_equal(open_frame, image)
+
+
+
+def test_fit_square_outputs_exact_canvas_without_distortion():
+    from facemotion.render import fit_square
+    image = np.zeros((300, 600, 3), dtype=np.uint8)
+    result = fit_square(image, 1000)
+    assert result.shape == (1000, 1000, 3)
+    assert np.count_nonzero(result[:250]) == 0
+
+
+def test_keyframe_controls_override_mouth_animation():
+    image = np.full((80, 100, 3), 180, dtype=np.uint8)
+    mouth = (30, 40, 40, 20)
+    closed = render_frame(image, [], mouth, 0.3, {"mouth_open": 0.0})
+    opened = render_frame(image, [], mouth, 0.3, {"mouth_open": 1.0})
+    assert not np.array_equal(closed, opened)
