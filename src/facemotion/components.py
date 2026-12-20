@@ -56,6 +56,7 @@ class ComponentItem(QGraphicsItem):
     def __init__(self, component: GraphicComponent):
         super().__init__()
         self.component = component
+        self.animation = {}
         self.setPos(component.x, component.y)
         self.setRotation(component.rotation)
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable |
@@ -69,6 +70,13 @@ class ComponentItem(QGraphicsItem):
     def paint(self, painter, option, widget=None):
         c = self.component
         w, h = c.width, c.height
+        anim = self.animation
+        if c.kind == "eye":
+            blink = max(0.0, min(1.0, float(anim.get("blink", 0.0))))
+            h = max(2.0, h * (1.0 - 0.88 * blink))
+        if c.kind == "mouth":
+            openness = max(0.0, min(1.0, float(anim.get("mouth_open", 1.0))))
+            h = max(2.0, h * (0.18 + 0.82 * openness))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         ink = QColor(c.color)
         painter.setPen(QPen(ink, max(2, h * .055), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
@@ -84,14 +92,18 @@ class ComponentItem(QGraphicsItem):
             iris = QColor("#62a6c8") if c.preset == "anime" else QColor("#79563c")
             painter.setPen(Qt.PenStyle.NoPen); painter.setBrush(iris)
             r = h*(.23 if c.preset == "anime" else .19)
-            painter.drawEllipse(QRectF(w*.5-r, h*.5-r, 2*r, 2*r))
-            painter.setBrush(QColor("#17191c")); painter.drawEllipse(QRectF(w*.5-r*.48,h*.5-r*.48,r*.96,r*.96))
-            painter.setBrush(QColor("white")); painter.drawEllipse(QRectF(w*.5-r*.55,h*.5-r*.7,r*.35,r*.35))
+            iris_x = max(-1.0, min(1.0, float(anim.get("iris_x", 0.0))))
+            iris_y = max(-1.0, min(1.0, float(anim.get("iris_y", 0.0))))
+            cx, cy = w*.5 + iris_x*w*.22, h*.5 + iris_y*h*.18
+            painter.drawEllipse(QRectF(cx-r, cy-r, 2*r, 2*r))
+            painter.setBrush(QColor("#17191c")); painter.drawEllipse(QRectF(cx-r*.48,cy-r*.48,r*.96,r*.96))
+            painter.setBrush(QColor("white")); painter.drawEllipse(QRectF(cx-r*.55,cy-r*.7,r*.35,r*.35))
         elif c.kind == "brow":
             p = QPainterPath()
-            if c.preset == "angry":
+            expression = anim.get("brow_expression", c.preset)
+            if expression == "angry":
                 p.moveTo(w*.05,h*.8); p.quadTo(w*.5,h*.05,w*.96,h*.2)
-            elif c.preset == "sad":
+            elif expression == "sad":
                 p.moveTo(w*.05,h*.2); p.quadTo(w*.5,h*.95,w*.96,h*.8)
             elif c.preset == "thick":
                 p.moveTo(w*.04,h*.65); p.quadTo(w*.5,-h*.15,w*.96,h*.55)
