@@ -88,3 +88,11 @@ def test_component_transform_keyframes_affect_rendered_position():
     values = AnimationTimeline.from_dict(timeline).evaluate(10)
     result = render_frame(source, [], None, 0.2, values, [], [component])
     assert result.pixelColor(120, 45) != source.pixelColor(120, 45)
+
+
+def test_face_keyframes_still_apply_alongside_component_tracks():
+    source = image(100, 80)
+    eye = [(20, 25, 50, 20)]
+    flat = render_frame(source, eye, None, 0.3, {"blink": 1.0})
+    nested = render_frame(source, eye, None, 0.3, {"face": {"blink": 1.0}, "eye-1": {"x": 5}})
+    assert flat.pixelColor(40, 35) == nested.pixelColor(40, 35)
