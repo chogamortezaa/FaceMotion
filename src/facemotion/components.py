@@ -37,6 +37,8 @@ class GraphicComponent:
             raise ValueError("نوع یا الگوی جزء گرافیکی معتبر نیست.")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("ابعاد جزء باید مثبت باشند.")
+        if self.kind == "mouth" and self.color == "#292323":
+            self.color = "#c96e78"
         if not QColor(self.color).isValid():
             raise ValueError("رنگ جزء معتبر نیست.")
         if not self.id:
@@ -109,7 +111,7 @@ class ComponentItem(QGraphicsItem):
         if n%3==0:
             for k in range(3):
                 x=w*(.72+k*.07); lash=QPainterPath(); lash.moveTo(x,h*.18); lash.lineTo(x+w*.025,h*.02)
-                p.setPen(QPen(QColor("#38241f"),max(1,h*.025))); p.drawPath(lash)
+                p.setPen(QPen(QColor(ink),max(1,h*.025))); p.drawPath(lash)
 
     def _brow(self, p, w, h, n, color):
         path=QPainterPath()
