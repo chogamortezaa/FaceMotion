@@ -78,6 +78,15 @@ class FaceCanvas(QGraphicsView):
     def selected_component(self):
         return next((i for i in self.component_items if i.isSelected()), None)
 
+    def remove_selected_component(self):
+        item = self.selected_component()
+        if item is None:
+            return None
+        component_id = item.component.id
+        self.scene().removeItem(item)
+        self.component_items.remove(item)
+        return component_id
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if not self.sceneRect().isEmpty(): self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
